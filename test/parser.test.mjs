@@ -1,0 +1,113 @@
+// Semua data di sini fiktif.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { pageType, parseKtp, parsePassport, parseVoucher, checkNik, mrzDigit, sameName, buildRecord, warnings } from '../parser.js';
+
+const ktp = `PROVINSI CONTOH
+KOTA FIKTIF
+NIK : 99O1015708900001
+Nama : SITI CONTOH LESTARI
+Tempat/Tgl Lahir : FIKTIF, 17-08-1990
+Jenis Kelamin : PEREMPUAN
+Alamat : JL. MAWAR 1
+RT/RW : 001/002
+Kel/Desa : SUKACONTOH
+Kecamatan : PERCOBAAN
+Kewarganegaraan : WNI`;
+
+test('KTP: field terbaca dan O dikoreksi jadi 0', () => {
+  const r = parseKtp(ktp);
+  assert.equal(r.nik, '9901015708900001');
+  assert.equal(r.nama, 'SITI CONTOH LESTARI');
+  assert.equal(r.alamat, 'JL. MAWAR 1, RT/RW 001/002, Kel. SUKACONTOH, Kec. PERCOBAAN');
+  assert.deepEqual(checkNik(r.nik, r.tglLahir, r.jk), []);
+  assert.equal(pageType(ktp), 'ktp');
+});
+
+test('NIK salah digit ketahuan', () => {
+  assert.equal(checkNik('9901015808900001', '17-08-1990', 'P').length, 1);
+  assert.equal(checkNik('123', '17-08-1990', 'P')[0], 'NIK harus 16 digit');
+});
+
+test('Paspor: MRZ dengan check digit', () => {
+  const no = 'X1234567<';
+  const line2 = `${no}${mrzDigit(no)}XXX900817${mrzDigit('900817')}F`.padEnd(44, '<');
+  const r = parsePassport(`PASSPORT\nP<XXXSAMPLE<<JANE<DOE<<<<<<<<<<<<<<<<<<<<<<<\n${line2}`);
+  assert.equal(r.nik, 'X1234567');
+  assert.equal(r.nama, 'JANE DOE SAMPLE');
+  assert.equal(r.tglLahir, '17-08-1990');
+  assert.deepEqual(r.warn, []);
+});
+
+test('Voucher Agoda dan Tiket', () => {
+  assert.equal(parseVoucher('ID Pesanan Agoda 1000000001 - DIKONFIRMASI').idPesan, '1000000001');
+  assert.equal(parseVoucher('Room Type 1  Itinerary ID 20000002').idPesan, '20000002');
+});
+
+test('Nama beda ditandai', () => {
+  assert.ok(sameName("SA'AH BINTE CONTOH", 'Saah Contoh'));
+  const r = buildRecord('1 BUDI FIKTIF.pdf', [{ type: 'ktp', text: ktp }]);
+  assert.ok(warnings(r).some((w) => w.startsWith('Nama di dokumen beda')));
+});
+
+test('Formulir registrasi bukan paspor, data tetap dari KTP', () => {
+  const reg = 'REGISTRATION FORM\nTitle Last Name First Name Passport No.\nNationality IDN';
+  assert.equal(pageType(reg), 'registrasi');
+  assert.equal(pageType('Guest Folio\nPassport'), 'folio');
+  // Sekalipun judul formulir gagal terbaca, KTP tetap diutamakan.
+  const r = buildRecord('1 SITI.pdf', [{ type: 'paspor', text: 'Passport No.' }, { type: 'ktp', text: ktp }]);
+  assert.equal(r.nik, '9901015708900001');
+  assert.equal(pageType('Title Last Name Passport No. Nationality'), 'lain');
+});
+
+test('Nama berantakan dirapikan hanya bila cocok dengan nama tamu', () => {
+  const page = (n) => [{ type: 'folio', text: 'Guest Name : MRS. Siti, Contoh Lestari' }, { type: 'ktp', text: `Nama : ${n}` }];
+  assert.equal(buildRecord('1.pdf', page('— “““TSITICONTOHLESTARI A')).nama, 'SITI CONTOH LESTARI');
+  assert.equal(buildRecord('1.pdf', page('— BUDI FIKTIF')).nama, 'BUDI FIKTIF');
+});
+
+test('NIK yang tidak cocok tanggal lahir dikosongkan', () => {
+  const nik = (text) => buildRecord('1.pdf', [{ type: 'ktp', text }]).nik;
+  assert.equal(nik(ktp.replace('15708900001', '15808900001')), '');
+  assert.equal(nik(ktp), '9901015708900001');
+});
+
+test('Alamat: label salah eja tetap terbaca, tanpa kota dan provinsi', () => {
+  const noisy = 'PROVINSI CONTOH\nKOTA FIKTIF\nAlamal JL.MAWAR 47\nRTFW 001/016\nKeVDosa SUKACONTOH\nKecamatan-:PERCOBAAN';
+  assert.equal(parseKtp(noisy).alamat, 'JL. MAWAR 47, RT/RW 001/016, Kel. SUKACONTOH, Kec. PERCOBAAN');
+  const r = buildRecord('1.pdf', [{ type: 'ktp', text: 'Alamat JL. MAWAR 47', alts: [noisy] }]);
+  assert.equal(r.alamat, 'JL. MAWAR 47, RT/RW 001/016, Kel. SUKACONTOH, Kec. PERCOBAAN');
+});
+
+test('Alamat: dari beberapa bacaan dipilih yang tersering, lalu yang terlengkap', () => {
+  const kel = (k) => `Kel/Desa ${k}`;
+  const r = buildRecord('1.pdf', [{ type: 'ktp', text: kel('SUKACNTOH'), alts: [kel('SUKACONTOH'), kel('SUKCONTOH')] }]);
+  assert.equal(r.alamat, 'Kel. SUKACONTOH');
+});
+
+test('Alamat: bacaan yang hurufnya hilang kalah dari yang lengkap walau lebih sering', () => {
+  const kel = (k) => `Kel/Desa ${k}`;
+  const r = buildRecord('1.pdf', [{ type: 'ktp', text: kel('SUKACNTOH'), alts: [kel('SUKACNTOH'), kel('SUKACONTOH')] }]);
+  assert.equal(r.alamat, 'Kel. SUKACONTOH');
+});
+
+test('Nama jalan: spasi yang hilang dikembalikan', () => {
+  const jalan = (s) => parseKtp(`Alamat ${s}`).alamat;
+  assert.equal(jalan('JL.MAWARBARAT1/47'), 'JL. MAWAR BARAT 1/47');
+  assert.equal(jalan('JL. SURAYA12'), 'JL. SURAYA 12');
+  assert.equal(jalan('PERUM MAWAR BLOK D-20'), 'PERUM MAWAR BLOK D-20');
+});
+
+test('Nama: label salah eja, dan baris yang dibaca ulang diutamakan', () => {
+  const nama = (text, extra) => buildRecord('1.pdf', [{ type: 'ktp', text, ...extra }]).nama;
+  assert.equal(nama('NIK 1\nName :BUDI FIKTIF'), 'BUDI FIKTIF');
+  assert.equal(nama('NIK 1\nName :BUDIFIKTIF', { namaBaris: ':BUDI FIKTIF' }), 'BUDI FIKTIF');
+  assert.equal(nama('Agama ISLAM\nAnmat JL.MAWAR 1'), '');
+});
+
+test('petik dari nama tercetak, dan Kecamatan salah baca', () => {
+  const l1 = 'P<SGPBINTE<CONTOH<<SAADAH'.padEnd(44, '<');
+  const l2 = 'X1234567<0SGP8001011F3001011'.padEnd(44, '<');
+  assert.equal(parsePassport(`SA'ADAH BINTECONTOH\n${l1}\n${l2}`).nama, "SA'ADAH BINTE CONTOH");
+  assert.equal(parseKtp('Keca.natan FIKTIF').kec, 'FIKTIF');
+});

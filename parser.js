@@ -1,0 +1,211 @@
+// Fungsi murni: teks OCR -> data. Tidak menyentuh jaringan atau penyimpanan.
+const DIGIT = { O: '0', o: '0', D: '0', Q: '0', I: '1', l: '1', '|': '1', i: '1', L: '1', Z: '2', z: '2', A: '4', S: '5', s: '5', G: '6', b: '6', T: '7', B: '8', g: '9', q: '9' };
+
+export const toDigits = (s) => [...s].map((c) => DIGIT[c] ?? c).join('').replace(/\D/g, '');
+
+export function pageType(text) {
+  const t = text.toUpperCase();
+  // Halaman berjudul jelas dicek dulu: formulir registrasi juga memuat tulisan "Passport No."
+  if (/GUEST FOLIO/.test(t)) return 'folio';
+  if (/REGISTRATION FORM/.test(t)) return 'registrasi';
+  if (/\bNIK\b|PROVINSI|KEWARGANEGARAAN/.test(t)) return 'ktp';
+  if (/^\s*P[A-Z<][A-Z]{3}[A-Z<]*<</m.test(t) || /REPUBLIC OF|(PASSPORT|PASPOR)(?!\s*N)/.test(t)) return 'paspor';
+  if (/AGODA|TIKET|E-?VOUCHER|BOOKING ID|ITINERARY/.test(t)) return 'voucher';
+  return 'lain';
+}
+
+export function parseVoucher(text) {
+  const tiket = text.match(/Itinerary\s*ID\s*[:\-]?\s*(\d{6,12})/i);
+  if (tiket) return { idPesan: tiket[1], ota: 'Tiket.com' };
+  const agoda = text.match(/(?:ID\s*Pesanan(?:\s*Agoda)?|Booking\s*ID)\D{0,40}?(\d{8,12})/i);
+  return agoda ? { idPesan: agoda[1], ota: 'Agoda' } : {};
+}
+
+export function parseFolio(text) {
+  const nama = text.match(/Guest\s*Name\s*[:;]?\s*(.+)/i);
+  const bill = text.match(/Bill\s*No\s*[:;.]?\s*(\d+)/i);
+  return {
+    namaTamu: nama ? nama[1].replace(/^(MRS?|MS|MISS)[.,]?\s+/i, '').replace(/[.,]/g, ' ').replace(/\s+/g, ' ').trim() : '',
+    bill: bill ? bill[1] : '',
+  };
+}
+
+const value = (text, label) => {
+  const m = text.match(new RegExp(`^\\W*(?:${label})\\s*[:;=]?\\s*(.+)$`, 'im'));
+  return m ? m[1].replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9.)]+$/g, '').trim() : '';
+};
+
+const joinAddress = ({ jalan, rt, kel, kec }) =>
+  [jalan, rt && `RT/RW ${rt}`, kel && `Kel. ${kel}`, kec && `Kec. ${kec}`].filter(Boolean).join(', ');
+
+// `b` sama dengan `a` tetapi ada 1-2 huruf yang hilang.
+const lostLetters = (a, b) => {
+  if (a.length - b.length < 1 || a.length - b.length > 2 || b.length < 5) return false;
+  let i = 0;
+  for (const c of a) if (c === b[i]) i++;
+  return i === b.length;
+};
+
+// Nilai tersering (seri: yang terpanjang), lalu diganti bacaan yang lebih lengkap bila ada.
+const pick = (list) => {
+  const count = new Map();
+  for (const v of list.filter(Boolean)) count.set(v, (count.get(v) ?? 0) + 1);
+  const ranked = [...count].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length).map(([v]) => v);
+  return ranked.find((v) => lostLetters(v, ranked[0])) ?? ranked[0] ?? '';
+};
+
+// OCR sering menghilangkan spasi di nama jalan: pisahkan kata arah/umum dan angka yang menempel.
+const spaceStreet = (s) => s
+  .replace(/([A-Z]{4,})(BARAT|TIMUR|UTARA|SELATAN|TENGAH|RAYA|DALAM)(?![A-Z])/g, '$1 $2')
+  .replace(/([A-Z]{3,})(?=\d)/g, '$1 ');
+
+export function parseKtp(text) {
+  const nikLine = text.match(/N[I1l]K\s*[:;=]?\s*([0-9OoDQIl|iLZzASsGbTBgq ]{14,24})/);
+  const nik = nikLine ? toDigits(nikLine[1]) : (text.match(/\b\d{16}\b/)?.[0] ?? '');
+  const lahir = text.match(/(\d{2})\s*[-–.]\s*(\d{2})\s*[-–.]\s*((?:19|20)\d{2})/);
+  const jk = /PEREMPUAN/i.test(text) ? 'P' : /LAKI/i.test(text) ? 'L' : '';
+  // Label sering salah eja ("Alamal", "RTFW", "KeVDosa"), jadi polanya dibuat longgar.
+  const jalan = spaceStreet(value(text, 'A[a-z]{1,3}a[tl]').replace(/^J[UI]?L\b\.?\s*/i, 'JL. '));
+  const rt = value(text, 'RT.{0,3}?W{1,2}');
+  const kel = value(text, 'Ke[a-z]{0,2}\\W?D[a-z]{2,3}');
+  const kec = value(text, 'Kec[a-z.]{4,7}');
+  const alamat = joinAddress({ jalan, rt, kel, kec });
+  return { jalan, rt, kel, kec, nik, nama: value(text, 'Nam[a-z]'), tglLahir: lahir ? `${lahir[1]}-${lahir[2]}-${lahir[3]}` : '', jk, alamat };
+}
+
+// Mengembalikan daftar peringatan; kosong berarti cocok.
+export function checkNik(nik, tglLahir = '', jk = '') {
+  if (!/^\d{16}$/.test(nik)) return ['NIK harus 16 digit'];
+  let dd = +nik.slice(6, 8);
+  const nikJk = dd > 40 ? 'P' : 'L';
+  if (dd > 40) dd -= 40;
+  const mm = +nik.slice(8, 10);
+  if (dd < 1 || dd > 31 || mm < 1 || mm > 12) return ['Tanggal di dalam NIK tidak masuk akal'];
+  const out = [];
+  if (!tglLahir) out.push('Tanggal lahir tidak terbaca, NIK belum bisa divalidasi');
+  else {
+    const [d, m, y] = tglLahir.split('-');
+    if (+d !== dd || +m !== mm || y.slice(2) !== nik.slice(10, 12)) out.push('NIK tidak cocok dengan tanggal lahir');
+  }
+  if (jk && jk !== nikJk) out.push('NIK tidak cocok dengan jenis kelamin');
+  return out;
+}
+
+export function mrzDigit(s) {
+  const w = [7, 3, 1];
+  const v = (c) => (c === '<' ? 0 : /\d/.test(c) ? +c : c.charCodeAt(0) - 55);
+  return [...s].reduce((a, c, i) => a + v(c) * w[i % 3], 0) % 10;
+}
+
+// Baris MRZ tidak memuat tanda petik: ambil dari nama yang tercetak (mis. SA'ADAH).
+const keepQuotes = (nama, text) => nama.split(' ').map((w) => {
+  const found = text.toUpperCase().match(new RegExp(`\\b${[...w].join("['’]?")}`, 'g'));
+  return found?.find((f) => /['’]/.test(f))?.replace(/’/g, "'") ?? w;
+}).join(' ');
+
+// Paspor: dua baris MRZ di bagian bawah, masing-masing 44 karakter.
+export function parsePassport(text) {
+  const lines = text.split('\n').map((l) => l.replace(/\s/g, '').toUpperCase()).filter((l) => l.length >= 28);
+  const i = lines.findIndex((l) => /^P[A-Z<][A-Z]{3}.*<</.test(l));
+  if (i < 0 || !lines[i + 1]) return {};
+  const [a, b] = [lines[i], lines[i + 1]];
+  const [last, first = ''] = a.slice(5).split('<<');
+  const no = b.slice(0, 9).replace(/</g, '');
+  const dob = toDigits(b.slice(13, 19));
+  const warn = [];
+  if (mrzDigit(b.slice(0, 9)) !== +toDigits(b[9] ?? '')) warn.push('Nomor paspor gagal cek kode MRZ');
+  if (dob.length !== 6 || mrzDigit(dob) !== +toDigits(b[19] ?? '')) warn.push('Tanggal lahir gagal cek kode MRZ');
+  const yy = +dob.slice(0, 2);
+  const century = yy > new Date().getFullYear() % 100 ? '19' : '20';
+  return {
+    nik: no,
+    nama: keepQuotes(`${first} ${last}`.replace(/</g, ' ').replace(/\s+/g, ' ').trim(), text),
+    tglLahir: dob.length === 6 ? `${dob.slice(4)}-${dob.slice(2, 4)}-${century}${dob.slice(0, 2)}` : '',
+    alamat: '',
+    negara: a.slice(2, 5),
+    warn,
+  };
+}
+
+const words = (s) => s.toUpperCase().replace(/['’]/g, '').split(/[^A-Z]+/).filter((w) => w.length > 1);
+
+// Nama dianggap sama bila minimal 2 kata sama (atau semua kata, untuk nama pendek).
+export function sameName(a, b) {
+  const x = new Set(words(a));
+  const y = new Set(words(b));
+  const n = [...x].filter((w) => y.has(w)).length;
+  return n >= Math.min(2, x.size, y.size) && n > 0;
+}
+
+// KTP diutamakan; paspor hanya dipakai bila tidak ada KTP.
+export const findIdPage = (pages) => pages.find((p) => p.type === 'ktp') ?? pages.find((p) => p.type === 'paspor');
+
+// Hanya 16 digit yang cocok dengan tanggal lahir (bila terbaca) yang diisikan.
+// Selain itu kosong: angka salah yang tampak meyakinkan lebih berbahaya daripada kolom kosong.
+// `alts` = bacaan tambahan dari gambar yang dikecilkan; alamat dipilih per bagian.
+function readKtp(page) {
+  const reads = [page.text, ...(page.alts ?? [])].map(parseKtp);
+  const [k] = reads;
+  for (const f of ['jalan', 'rt', 'kel', 'kec']) k[f] = pick(reads.map((r) => r[f]));
+  // Baris yang dibaca ulang sendirian mempertahankan spasinya.
+  const baris = (s = '') => s.replace(/^[^:]*:|^[^A-Z0-9]+/, '').trim();
+  const bare = (s) => s.replace(/[^A-Z0-9]/g, '');
+  if (baris(page.namaBaris)) k.nama = baris(page.namaBaris);
+  const jalan = spaceStreet(baris(page.jalanBaris).replace(/^J[UI]?L\b\.?\s*/i, 'JL. '));
+  const [lama, baru] = [bare(k.jalan), bare(jalan)];
+  if (jalan && (!lama || lama === baru || lostLetters(lama, baru) || lostLetters(baru, lama))) k.jalan = jalan;
+  k.alamat = joinAddress(k);
+  for (const f of ['nik', 'nama', 'tglLahir', 'jk']) k[f] ||= reads.find((r) => r[f])?.[f] ?? '';
+  const ok = /^\d{16}$/.test(k.nik) && (!k.tglLahir || !checkNik(k.nik, k.tglLahir, k.jk).length);
+  return { ...k, nik: ok ? k.nik : '' };
+}
+
+// Ejaan dari folio dipakai hanya bila huruf yang sama memang terbaca di dokumen.
+const letters = (s) => s.toUpperCase().replace(/[^A-Z]/g, '');
+export const tidyName = (nama, namaTamu) =>
+  !/['’]/.test(nama) && letters(namaTamu).length > 5 && letters(nama).includes(letters(namaTamu)) ? namaTamu.toUpperCase() : nama;
+
+// pages: [{type, text, alts?, nikFoto?, namaBaris?, jalanBaris?}] -> satu baris data tamu
+export function buildRecord(fileName, pages) {
+  const all = (t) => pages.filter((p) => p.type === t).map((p) => p.text).join('\n');
+  const folio = parseFolio(all('folio'));
+  const voucher = parseVoucher(all('voucher'));
+  const idPage = findIdPage(pages);
+  const id = !idPage ? {} : idPage.type === 'ktp' ? readKtp(idPage) : parsePassport(idPage.text);
+  const namaTamu = folio.namaTamu || fileName.replace(/\.pdf$/i, '').replace(/^\d+[.\s]*/, '').trim();
+  return {
+    file: fileName,
+    bill: folio.bill || fileName.match(/^\d+/)?.[0] || '',
+    namaTamu,
+    jenis: idPage?.type ?? '',
+    nik: id.nik ?? '',
+    nama: tidyName(id.nama ?? '', namaTamu),
+    tglLahir: id.tglLahir ?? '',
+    jk: id.jk ?? '',
+    alamat: id.alamat ?? '',
+    idPesan: voucher.idPesan ?? '',
+    ota: voucher.ota ?? '',
+    mrzWarn: id.warn ?? [],
+    nikFoto: idPage?.nikFoto ?? '',
+    checked: false,
+  };
+}
+
+export function warnings(r) {
+  const out = [];
+  if (!r.jenis) out.push('KTP/paspor tidak ditemukan');
+  if (r.jenis === 'ktp') {
+    if (!r.nik) out.push('NIK tidak terbaca, ketik dari foto');
+    else out.push(...checkNik(r.nik, r.tglLahir, r.jk));
+    if (r.nik && !r.checked) {
+      out.push('Cocokkan NIK angka per angka dengan foto');
+    }
+  }
+  if (r.jenis === 'paspor') out.push(...r.mrzWarn);
+  if (r.nama && r.namaTamu && !sameName(r.nama, r.namaTamu)) out.push(`Nama di dokumen beda dengan tamu "${r.namaTamu}"`);
+  if (!r.nama) out.push('Nama tidak terbaca');
+  if (!r.idPesan) out.push('ID pemesanan tidak terbaca');
+  return out;
+}
+
+export const status = (r) => [r.checked ? 'Sudah dicek' : 'Belum dicek', ...warnings(r)].join('; ');

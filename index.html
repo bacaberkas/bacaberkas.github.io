@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval' 'unsafe-eval' https://accounts.google.com/gsi/client; connect-src 'self' data: blob: https://www.googleapis.com https://accounts.google.com; img-src 'self' blob: data:; worker-src 'self' blob:; frame-src https://accounts.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Cek Data Tamu</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://accounts.google.com/gsi/client" async></script>
+</head>
+<body>
+<header>
+  <h1>Cek Data Tamu</h1>
+  <span id="progress" role="status"></span>
+  <button id="showResults" hidden>Lihat hasil</button>
+</header>
+<div id="loading" hidden>
+  <progress id="bar" max="1" value="0" aria-label="Proses membaca"></progress>
+  <p><span id="step" role="status"></span> <span id="eta"></span></p>
+</div>
+<p id="update" hidden>Versi baru tersedia. Download hasil Anda dulu, lalu muat ulang halaman.</p>
+
+<section id="start">
+  <p>Data hanya ada selama tab ini terbuka. Tidak ada yang disimpan.</p>
+  <label>Link folder Google Drive
+    <input id="folder" type="url" placeholder="https://drive.google.com/drive/folders/...">
+  </label>
+  <button id="open" class="primary">Baca folder</button>
+  <button id="drive">Folder tertutup? Login Google</button>
+  <p>Atau pilih file PDF dari komputer:</p>
+  <input id="files" type="file" accept="application/pdf" multiple>
+  <p id="error" role="alert"></p>
+</section>
+
+<main id="review" hidden>
+  <section class="doc" aria-label="Dokumen">
+    <div class="tools">
+      <div id="pages"></div>
+      <button id="zoomOut" aria-label="Perkecil">−</button>
+      <button id="zoomIn" aria-label="Perbesar">+</button>
+      <button id="rotate">Putar</button>
+    </div>
+    <div class="canvas"><img id="page" alt="Halaman dokumen"></div>
+  </section>
+  <section class="data" aria-label="Data">
+    <nav><button id="prev">Sebelumnya</button><strong id="title"></strong><button id="next">Berikutnya</button></nav>
+    <ul id="warnings"></ul>
+    <div id="fields"></div>
+    <button id="check" class="primary">Sudah dicek, lanjut</button>
+  </section>
+</main>
+
+<main id="results" hidden>
+  <div class="tools">
+    <button id="back">Kembali cek</button>
+    <button id="copyAll">Copy semua</button>
+    <button id="download" class="primary">Download Excel</button>
+    <span id="copied" role="status"></span>
+  </div>
+  <div class="scroll"><table id="table"></table></div>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
