@@ -170,3 +170,10 @@ test('filter tabel: perlu dicek dan tanpa identitas', () => {
   assert.equal(reviewGroup({ ...base, nik: '', checked: true }), 'aman');
   assert.equal(reviewGroup({ ...base, jenis: '' }), 'tanpa');
 });
+
+test('SIM tanpa judul dikenali dari pola nomornya', () => {
+  const text = 'C\nBUDI FIKTIF 1111-2222-000333\nNO4 KOTA, 03-04-1980 PRIA\n4 DUSUN CONTOH 022/005 DESA\nKOTA FIKTIF\n6 SWASTA';
+  assert.equal(pageType(text), 'sim');
+  const r = buildRecord('1.pdf', [{ type: 'sim', text }]);
+  assert.deepEqual([r.nama, r.alamat], ['BUDI FIKTIF', 'DUSUN CONTOH, RT.022, RW.005, DESA, KOTA FIKTIF']);
+});

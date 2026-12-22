@@ -9,7 +9,7 @@ export function pageType(text) {
   // Halaman berjudul jelas dicek dulu: formulir registrasi juga memuat tulisan "Passport No."
   if (/GUEST FOLIO/.test(t)) return 'folio';
   if (/REGISTRATION FORM/.test(t)) return 'registrasi';
-  if (/SURAT IZIN MENGEMUDI|DRIVING LICEN[SC]E/.test(t)) return 'sim';
+  if (/SURAT IZIN MENGEMUDI|DRIVING LICEN[SC]E|\b\d{4}-\d{4}-\d{6}\b/.test(t)) return 'sim';
   if (/\bNIK\b|PROVINSI|KEWARGANEGARAAN/.test(t)) return 'ktp';
   // Label rusak pada KTP buram: cukup bila ada beberapa ciri lain.
   if ([/KABUPATEN/, /KE.?.?DESA/, /KECAMATAN/, /AGAMA/, /STATUS PERKAWINAN/, /BERLAKU HINGGA/].filter((r) => r.test(t)).length >= 3) return 'ktp';
@@ -188,13 +188,14 @@ export const ktpScore = (text) => ['PROVINSI', 'NIK', 'Nama', 'Tempat', 'Ala', '
 export function parseSim(text) {
   const lines = text.split('\n').map((l) => l.trim());
   const nik = text.match(/\b\d{4}-\d{4}-\d{6}\b/)?.[0] ?? text.match(/No\.?\s*SIM\D{0,5}(\d{12,14})/i)?.[1] ?? '';
-  const nama = (value(text, 'Nama') || lines.find((l) => /^1\s*[.,]/.test(l))?.replace(/^1\s*[.,]\s*/, '') || '')
+  const nama = (value(text, 'Nama') || lines.find((l) => /^1\s*[.,]/.test(l))?.replace(/^1\s*[.,]\s*/, '')
+    || lines.find((l) => /\d{4}-\d{4}-\d{6}/.test(l))?.replace(/\d{4}-\d{4}-\d{6}/, '').trim() || '')
     .replace(/\s+(PRIA|WANITA)$/i, '');
   const old = lines.findIndex((l) => /^Alamat/i.test(l));
   const start = old >= 0 ? old : lines.findIndex((l) => /(PRIA|WANITA)$/i.test(l)) + 1;
-  const end = lines.findIndex((l, i) => i > start && /^(Tempat|5\s*[.,])/i.test(l));
+  const end = lines.findIndex((l, i) => i > start && /^(Tempat|5\s*[.,]|6\s)/i.test(l));
   const alamat = start > 0 && end > start ? lines.slice(start, end)
-    .map((l) => l.replace(/^Alamat\s*:?\s*|^4\s*[.,]\s*/i, '')
+    .map((l) => l.replace(/^Alamat\s*:?\s*|^4(?:\s*[.,]\s*|\s+(?=[A-Z]))/i, '')
       .replace(/(?:\bRT\s*:?\s*)?\b(\d{1,3})\s*\/\s*(\d{1,3})(?!\d)/i, (_, rt, rw) => `, RT.${rt.padStart(3, '0')}, RW.${rw.padStart(3, '0')}, `))
     .join(', ').replace(/(\s*,)+\s*/g, ', ').replace(/^, |, $/g, '') : '';
   return { nik, nama, alamat, warn: ['Identitas dari SIM: nomor di atas nomor SIM, bukan NIK'] };

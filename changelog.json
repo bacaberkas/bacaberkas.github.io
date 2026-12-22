@@ -1,4 +1,7 @@
 [
+  {"versi": 30, "tanggal": "22 Des 2026", "judul": "Foto alamat dan filter tabel",
+   "berhasil": ["Potongan foto alamat di atas kolom Alamat", "Tabel hasil bisa disaring: perlu dicek saja, atau tanpa identitas", "SIM yang judulnya tidak terbaca tetap dikenali"],
+   "belum": ["Kecepatan baca belum berubah", "Jalan dan RT/RW pada foto buram masih bisa salah"]},
   {"versi": 29, "tanggal": "22 Des 2026", "judul": "Koreksi nama wilayah",
    "berhasil": ["Kelurahan, kecamatan, kota, dan provinsi dikoreksi memakai daftar wilayah resmi"],
    "belum": ["Nama jalan tidak ikut dikoreksi", "Bila terlalu kabur, nama wilayah dibiarkan seperti yang terbaca"]},

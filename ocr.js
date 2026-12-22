@@ -60,7 +60,7 @@ export function addressCrop(canvas, boxes) {
   const h = top.y2 - top.y;
   const area = boxes.filter((b) => b.y2 > top.y - h * 0.3 && b.y < bottom.y2);
   // Nilai berada di kanan label; batasi lebar supaya pas foto tidak ikut.
-  const values = area.filter((b) => b.x > bottom.x2);
+  const values = area.filter((b) => b.x > top.x2);
   if (!values.length) return '';
   const x = Math.max(0, Math.min(...values.map((b) => b.x)) - h), y = Math.max(0, top.y - h * 0.5);
   const c = document.createElement('canvas');
