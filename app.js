@@ -81,6 +81,8 @@ async function readPdf(name, bytes, { state, tick }, report) {
   return { ...buildRecord(name, pages), pages };
 }
 
+const MAX_FILES = 30; // batas sekali baca, supaya browser tidak berat
+
 // sources: [{name, load: () => Promise<ArrayBuffer>}]
 async function process(sources) {
   if (busy || !sources.length) return;
@@ -88,6 +90,12 @@ async function process(sources) {
   records.forEach((r) => r.pages.forEach((p) => URL.revokeObjectURL(p.url)));
   records = [];
   $('error').textContent = '';
+  const skipped = sources.slice(MAX_FILES).map((s) => s.name);
+  sources = sources.slice(0, MAX_FILES);
+  $('skipped').hidden = !skipped.length;
+  $('skipped').textContent = skipped.length
+    ? `Maksimal ${MAX_FILES} PDF sekali baca. ${skipped.length} file tidak ikut: ${skipped.join(', ')}. Baca file itu setelah hasil yang ini di-download.`
+    : '';
   const failed = [];
   const loading = startLoading(sources.length);
   for (const [i, s] of sources.entries()) {
