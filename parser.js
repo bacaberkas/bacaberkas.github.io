@@ -35,8 +35,25 @@ const value = (text, label) => {
   return m ? m[1].replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9.)]+$/g, '').trim() : '';
 };
 
-const joinAddress = ({ jalan, rt, kel, kec }) =>
-  [jalan, rt && `RT/RW ${rt}`, kel && `Kel. ${kel}`, kec && `Kec. ${kec}`].filter(Boolean).join(', ');
+// Format: JALAN, RT.002, RW.006, KELURAHAN, KECAMATAN, KOTA, PROVINSI
+const joinAddress = ({ jalan, rt, kel, kec, kota, prov }) => {
+  const m = rt?.match(/(\d{1,3})\D+(\d{1,3})/);
+  const rtrw = m ? `RT.${m[1].padStart(3, '0')}, RW.${m[2].padStart(3, '0')}` : rt && `RT/RW ${rt}`;
+  return [jalan, rtrw, kel, kec, kota, prov].filter(Boolean).join(', ');
+};
+
+// Nama provinsi dicocokkan tanpa spasi, karena OCR sering menempelkannya (JAWATIMUR).
+const PROVINCES = ['ACEH', 'SUMATERA UTARA', 'SUMATERA BARAT', 'RIAU', 'KEPULAUAN RIAU', 'JAMBI', 'SUMATERA SELATAN', 'KEPULAUAN BANGKA BELITUNG', 'BENGKULU', 'LAMPUNG', 'DKI JAKARTA', 'BANTEN', 'JAWA BARAT', 'JAWA TENGAH', 'DI YOGYAKARTA', 'DAERAH ISTIMEWA YOGYAKARTA', 'JAWA TIMUR', 'BALI', 'NUSA TENGGARA BARAT', 'NUSA TENGGARA TIMUR', 'KALIMANTAN BARAT', 'KALIMANTAN TENGAH', 'KALIMANTAN SELATAN', 'KALIMANTAN TIMUR', 'KALIMANTAN UTARA', 'SULAWESI UTARA', 'GORONTALO', 'SULAWESI TENGAH', 'SULAWESI BARAT', 'SULAWESI SELATAN', 'SULAWESI TENGGARA', 'MALUKU', 'MALUKU UTARA', 'PAPUA', 'PAPUA BARAT', 'PAPUA SELATAN', 'PAPUA TENGAH', 'PAPUA PEGUNUNGAN', 'PAPUA BARAT DAYA'];
+const squash = (s) => s.toUpperCase().replace(/[^A-Z]/g, '');
+const cityName = (s) => spaceStreet(s.toUpperCase().replace(/^\W*(KOTA|KABUPATEN)\s*(ADM(INISTRASI|\.)?\s*)?/, '').replace(/[^A-Z .]/g, '').trim());
+const parseRegion = (text) => {
+  const lines = text.split('\n');
+  const i = lines.findIndex((l) => /PROVINSI/i.test(l));
+  const found = i < 0 ? '' : squash(lines[i].replace(/.*PROVINSI/i, ''));
+  const prov = PROVINCES.find((p) => squash(p) === found) ?? '';
+  const line = lines.find((l) => /^\W*(KOTA|KABUPATEN)/i.test(l)) ?? (prov === 'DKI JAKARTA' ? lines[i + 1] ?? '' : '');
+  return { prov, kota: cityName(line) };
+};
 
 // `b` sama dengan `a` tetapi ada 1-2 huruf yang hilang.
 const lostLetters = (a, b) => {
@@ -69,8 +86,9 @@ export function parseKtp(text) {
   const rt = value(text, 'RT.{0,3}?W{1,2}');
   const kel = value(text, 'Ke[a-z]{0,2}\\W?D[a-z]{2,3}');
   const kec = value(text, 'Kec[a-z.]{4,7}');
-  const alamat = joinAddress({ jalan, rt, kel, kec });
-  return { jalan, rt, kel, kec, nik, nama: value(text, 'Nam[a-z]'), tglLahir: lahir ? `${lahir[1]}-${lahir[2]}-${lahir[3]}` : '', jk, alamat };
+  const { kota, prov } = parseRegion(text);
+  const alamat = joinAddress({ jalan, rt, kel, kec, kota, prov });
+  return { jalan, rt, kel, kec, kota, prov, nik, nama: value(text, 'Nam[a-z]'), tglLahir: lahir ? `${lahir[1]}-${lahir[2]}-${lahir[3]}` : '', jk, alamat };
 }
 
 // Mengembalikan daftar peringatan; kosong berarti cocok.
@@ -146,7 +164,7 @@ export const findIdPage = (pages) => pages.find((p) => p.type === 'ktp') ?? page
 function readKtp(page) {
   const reads = [page.text, ...(page.alts ?? [])].map(parseKtp);
   const [k] = reads;
-  for (const f of ['jalan', 'rt', 'kel', 'kec']) k[f] = pick(reads.map((r) => r[f]));
+  for (const f of ['jalan', 'rt', 'kel', 'kec', 'kota', 'prov']) k[f] = pick(reads.map((r) => r[f]));
   // Baris yang dibaca ulang sendirian mempertahankan spasinya.
   const baris = (s = '') => s.replace(/^[^:]*:|^[^A-Z0-9]+/, '').trim();
   const bare = (s) => s.replace(/[^A-Z0-9]/g, '');
@@ -154,6 +172,9 @@ function readKtp(page) {
   const jalan = spaceStreet(baris(page.jalanBaris).replace(/^J[UI]?L\b\.?\s*/i, 'JL. '));
   const [lama, baru] = [bare(k.jalan), bare(jalan)];
   if (jalan && (!lama || lama === baru || lostLetters(lama, baru) || lostLetters(baru, lama))) k.jalan = jalan;
+  for (const [f, v] of [['kel', baris(page.kelBaris)], ['kec', baris(page.kecBaris)], ['kota', cityName(page.kotaBaris ?? '')]]) {
+    if (v && (!k[f] || bare(k[f]) === bare(v))) k[f] = v;
+  }
   k.alamat = joinAddress(k);
   for (const f of ['nik', 'nama', 'tglLahir', 'jk']) k[f] ||= reads.find((r) => r[f])?.[f] ?? '';
   const ok = /^\d{16}$/.test(k.nik) && (!k.tglLahir || !checkNik(k.nik, k.tglLahir, k.jk).length);

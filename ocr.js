@@ -73,5 +73,14 @@ export async function rereadLines(canvas, boxes) {
     g.drawImage(canvas, b.x - h * 0.25, b.y - h * 0.1, w, h * 1.2, 30, 30, w * 1.3, h * 1.2);
     return (await read(c)).text.replace(/\n/g, ' ');
   };
-  return { namaBaris: await line(nama), jalanBaris: await line(jalan) };
+  // Nilai di kanan label, pada baris yang sama.
+  const after = (label) => {
+    const l = boxes.find((b) => label.test(b.text));
+    return l && boxes.find((b) => b.x > l.x2 && Math.abs((b.y + b.y2) - (l.y + l.y2)) < l.y2 - l.y);
+  };
+  return {
+    namaBaris: await line(nama), jalanBaris: await line(jalan),
+    kelBaris: await line(after(/^\s*Ke.{0,3}D/i)), kecBaris: await line(after(/^\s*Kec/i)),
+    kotaBaris: await line(boxes.find((b) => /^\s*(KOTA|KABUPATEN)/i.test(b.text))),
+  };
 }

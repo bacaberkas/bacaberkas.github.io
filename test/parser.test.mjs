@@ -19,7 +19,7 @@ test('KTP: field terbaca dan O dikoreksi jadi 0', () => {
   const r = parseKtp(ktp);
   assert.equal(r.nik, '9901015708900001');
   assert.equal(r.nama, 'SITI CONTOH LESTARI');
-  assert.equal(r.alamat, 'JL. MAWAR 1, RT/RW 001/002, Kel. SUKACONTOH, Kec. PERCOBAAN');
+  assert.equal(r.alamat, 'JL. MAWAR 1, RT.001, RW.002, SUKACONTOH, PERCOBAAN, FIKTIF');
   assert.deepEqual(checkNik(r.nik, r.tglLahir, r.jk), []);
   assert.equal(pageType(ktp), 'ktp');
 });
@@ -72,23 +72,23 @@ test('NIK yang tidak cocok tanggal lahir dikosongkan', () => {
   assert.equal(nik(ktp), '9901015708900001');
 });
 
-test('Alamat: label salah eja tetap terbaca, tanpa kota dan provinsi', () => {
+test('Alamat: label salah eja tetap terbaca, format baru', () => {
   const noisy = 'PROVINSI CONTOH\nKOTA FIKTIF\nAlamal JL.MAWAR 47\nRTFW 001/016\nKeVDosa SUKACONTOH\nKecamatan-:PERCOBAAN';
-  assert.equal(parseKtp(noisy).alamat, 'JL. MAWAR 47, RT/RW 001/016, Kel. SUKACONTOH, Kec. PERCOBAAN');
+  assert.equal(parseKtp(noisy).alamat, 'JL. MAWAR 47, RT.001, RW.016, SUKACONTOH, PERCOBAAN, FIKTIF');
   const r = buildRecord('1.pdf', [{ type: 'ktp', text: 'Alamat JL. MAWAR 47', alts: [noisy] }]);
-  assert.equal(r.alamat, 'JL. MAWAR 47, RT/RW 001/016, Kel. SUKACONTOH, Kec. PERCOBAAN');
+  assert.equal(r.alamat, 'JL. MAWAR 47, RT.001, RW.016, SUKACONTOH, PERCOBAAN, FIKTIF');
 });
 
 test('Alamat: dari beberapa bacaan dipilih yang tersering, lalu yang terlengkap', () => {
   const kel = (k) => `Kel/Desa ${k}`;
   const r = buildRecord('1.pdf', [{ type: 'ktp', text: kel('SUKACNTOH'), alts: [kel('SUKACONTOH'), kel('SUKCONTOH')] }]);
-  assert.equal(r.alamat, 'Kel. SUKACONTOH');
+  assert.equal(r.alamat, 'SUKACONTOH');
 });
 
 test('Alamat: bacaan yang hurufnya hilang kalah dari yang lengkap walau lebih sering', () => {
   const kel = (k) => `Kel/Desa ${k}`;
   const r = buildRecord('1.pdf', [{ type: 'ktp', text: kel('SUKACNTOH'), alts: [kel('SUKACNTOH'), kel('SUKACONTOH')] }]);
-  assert.equal(r.alamat, 'Kel. SUKACONTOH');
+  assert.equal(r.alamat, 'SUKACONTOH');
 });
 
 test('Nama jalan: spasi yang hilang dikembalikan', () => {
@@ -110,4 +110,10 @@ test('petik dari nama tercetak, dan Kecamatan salah baca', () => {
   const l2 = 'X1234567<0SGP8001011F3001011'.padEnd(44, '<');
   assert.equal(parsePassport(`SA'ADAH BINTECONTOH\n${l1}\n${l2}`).nama, "SA'ADAH BINTE CONTOH");
   assert.equal(parseKtp('Keca.natan FIKTIF').kec, 'FIKTIF');
+});
+
+test('format alamat dengan RT, RW, kota, dan provinsi', () => {
+  const text = 'PROVINSIJAWATIMUR\nKOTA CONTOH\nNIK 1\nAlamat : JL. FIKTIF I/48\nRT/RW : 002/006\nKel/Desa : DESACONTOH\nKecamatan : PERCOBAAN';
+  const r = buildRecord('1.pdf', [{ type: 'ktp', text, kelBaris: ':DESA CONTOH' }]);
+  assert.equal(r.alamat, 'JL. FIKTIF I/48, RT.002, RW.006, DESA CONTOH, PERCOBAAN, CONTOH, JAWA TIMUR');
 });
