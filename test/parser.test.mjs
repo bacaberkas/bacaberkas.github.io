@@ -1,7 +1,7 @@
 // Semua data di sini fiktif.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pageType, parseKtp, parsePassport, parseVoucher, checkNik, mrzDigit, sameName, buildRecord, warnings, tidyName, ktpScore } from '../parser.js';
+import { pageType, parseKtp, parsePassport, parseVoucher, checkNik, mrzDigit, sameName, buildRecord, warnings, tidyName, ktpScore, reviewGroup } from '../parser.js';
 
 const ktp = `PROVINSI CONTOH
 KOTA FIKTIF
@@ -159,4 +159,14 @@ test('NIK yang tidak cocok tanggal lahir tetap diisi dan ditandai cek manual', (
 test('KTP tertimpa struk: NIK tidak tercampur, judul provinsi bukan nama', () => {
   const r = buildRecord('1.pdf', [{ type: 'ktp', text: 'NIK :9901015708900001 TLE 2\nNama BUDI FIKTIF', namaBaris: 'PROVINSI CONTOH' }]);
   assert.deepEqual([r.nik, r.nama], ['9901015708900001', 'BUDI FIKTIF']);
+});
+
+test('filter tabel: perlu dicek dan tanpa identitas', () => {
+  const base = { jenis: 'ktp', nik: '9901015708900001', nama: 'BUDI', tglLahir: '17-08-1990', jk: 'P', alamat: 'A, RT.001, RW.002, B, C, D, E', checked: false };
+  assert.equal(reviewGroup(base), 'aman');
+  assert.equal(reviewGroup({ ...base, nik: '' }), 'perlu');
+  assert.equal(reviewGroup({ ...base, nikRagu: true }), 'perlu');
+  assert.equal(reviewGroup({ ...base, alamat: 'A, B' }), 'perlu');
+  assert.equal(reviewGroup({ ...base, nik: '', checked: true }), 'aman');
+  assert.equal(reviewGroup({ ...base, jenis: '' }), 'tanpa');
 });

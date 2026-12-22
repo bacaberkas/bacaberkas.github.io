@@ -69,10 +69,16 @@
 <main id="results" hidden>
   <div class="tools">
     <button id="back">Kembali cek</button>
+    <select id="filter" aria-label="Tampilkan">
+      <option value="">Semua</option>
+      <option value="perlu">Perlu dicek saja</option>
+      <option value="tanpa">Tanpa identitas</option>
+    </select>
     <button id="copyAll">Copy semua</button>
     <button id="download" class="primary">Download Excel</button>
     <span id="copied" role="status"></span>
   </div>
+  <p id="shown" role="status"></p>
   <div class="scroll"><table id="table"></table></div>
 </main>
 <script type="module" src="app.js"></script>

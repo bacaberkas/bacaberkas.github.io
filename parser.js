@@ -270,6 +270,7 @@ export function buildRecord(fileName, pages, wilayah) {
     mrzWarn: id.warn ?? [],
     nikRagu: id.ragu ?? false,
     nikFoto: idPage?.nikFoto ?? '',
+    alamatFoto: idPage?.alamatFoto ?? '',
     checked: false,
   };
 }
@@ -290,6 +291,14 @@ export function warnings(r) {
   if (!r.nama) out.push('Nama tidak terbaca');
   if (!r.idPesan) out.push('ID pemesanan tidak terbaca');
   return out;
+}
+
+// Kelompok untuk filter tabel: 'tanpa' identitas, 'perlu' dicek, atau 'aman'.
+export function reviewGroup(r) {
+  if (!r.jenis) return 'tanpa';
+  if (r.checked) return 'aman';
+  const ktpRagu = r.jenis === 'ktp' && (checkNik(r.nik, r.tglLahir, r.jk).length || r.alamat.split(', ').length < 7);
+  return !r.nik || r.nikRagu || !r.nama || ktpRagu ? 'perlu' : 'aman';
 }
 
 export const status = (r) => [r.checked ? 'Sudah dicek' : 'Belum dicek', ...warnings(r)].join('; ');

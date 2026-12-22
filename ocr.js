@@ -52,6 +52,23 @@ export function nikCrop(canvas, boxes) {
   return c.toDataURL('image/jpeg', 0.92);
 }
 
+// Potongan bagian Alamat sampai Kecamatan, untuk dicocokkan dengan mata.
+export function addressCrop(canvas, boxes) {
+  const top = boxes.find((b) => /^\s*A[a-z]{1,3}a[tl]/.test(b.text)) ?? boxes.find((b) => /^\s*RT/.test(b.text));
+  const bottom = boxes.find((b) => /^\s*Kec/i.test(b.text));
+  if (!top || !bottom || bottom.y2 <= top.y) return '';
+  const h = top.y2 - top.y;
+  const area = boxes.filter((b) => b.y2 > top.y - h * 0.3 && b.y < bottom.y2);
+  // Nilai berada di kanan label; batasi lebar supaya pas foto tidak ikut.
+  const values = area.filter((b) => b.x > bottom.x2);
+  if (!values.length) return '';
+  const x = Math.max(0, Math.min(...values.map((b) => b.x)) - h), y = Math.max(0, top.y - h * 0.5);
+  const c = document.createElement('canvas');
+  c.width = Math.max(...values.map((b) => b.x2)) - x + h; c.height = bottom.y2 - y + h * 0.3;
+  c.getContext('2d').drawImage(canvas, x, y, c.width, c.height, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.92);
+}
+
 // Cari baris nama (di bawah NIK) dan baris jalan, lalu baca ulang masing-masing sendirian.
 export async function rereadLines(canvas, boxes) {
   const nik = boxes.find((b) => b.text.replace(/\D/g, '').length >= 14);

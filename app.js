@@ -1,9 +1,9 @@
 // Data tamu hanya hidup di variabel memori; tidak ada IndexedDB atau server.
 // Satu-satunya yang diingat browser: nomor update terakhir yang sudah dibaca.
 import * as pdfjs from './vendor/pdf.min.mjs';
-import { pageType, ktpScore, buildRecord, findIdPage, warnings, status } from './parser.js';
+import { pageType, ktpScore, buildRecord, findIdPage, warnings, status, reviewGroup } from './parser.js';
 import { xlsx } from './xlsx.js';
-import { read, nikCrop, rereadLines, useGpu } from './ocr.js';
+import { read, nikCrop, addressCrop, rereadLines, useGpu } from './ocr.js';
 import { CLIENT_ID, API_KEY } from './config.js';
 
 // Daftar nama wilayah untuk mengoreksi salah baca; tanpa berkas ini program tetap jalan.
@@ -102,7 +102,7 @@ async function readPdf(name, bytes, { state, tick }, report) {
         if (filter === 'colour') dropBackground(g, small);
         alts.push((await read(small)).text);
       }
-      extra = { nikFoto: nikCrop(canvas, boxes), alts, ...await rereadLines(canvas, boxes) };
+      extra = { nikFoto: nikCrop(canvas, boxes), alamatFoto: addressCrop(canvas, boxes), alts, ...await rereadLines(canvas, boxes) };
     }
     const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.9));
     pages.push({ type, text, ...extra, url: URL.createObjectURL(blob) });
@@ -218,6 +218,7 @@ function show(i) {
     const copy = Object.assign(document.createElement('button'), { textContent: 'Copy', onclick: () => navigator.clipboard.writeText(input.value) });
     box.append(l);
     if (key === 'nik' && r.nikFoto) box.append(Object.assign(document.createElement('img'), { src: r.nikFoto, alt: 'Potongan foto NIK', className: 'nik-foto' }));
+    if (key === 'alamat' && r.alamatFoto) box.append(Object.assign(document.createElement('img'), { src: r.alamatFoto, alt: 'Potongan foto alamat', className: 'nik-foto' }));
     box.append(input, copy);
     return box;
   }));
@@ -243,17 +244,21 @@ function showResults() {
   const thead = document.createElement('thead');
   thead.append(tr(HEAD, 'th'));
   const tbody = document.createElement('tbody');
-  tbody.append(...rows().map((cells, i) => {
+  const only = $('filter').value;
+  tbody.append(...rows().flatMap((cells, i) => {
+    if (only && reviewGroup(records[i]) !== only) return [];
     const row = tr(cells, 'td');
     row.tabIndex = 0;
     row.onclick = () => show(i);
     row.onkeydown = (e) => { if (e.key === 'Enter') show(i); };
-    return row;
+    return [row];
   }));
   $('table').replaceChildren(thead, tbody);
+  $('shown').textContent = `${tbody.children.length} dari ${records.length} ditampilkan. Excel dan Copy tetap memuat semua.`;
 }
 
 $('showResults').onclick = showResults;
+$('filter').onchange = showResults;
 $('back').onclick = () => show(current);
 $('prev').onclick = () => show(current - 1);
 $('next').onclick = () => show(current + 1);
