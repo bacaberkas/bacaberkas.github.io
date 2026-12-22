@@ -8,15 +8,20 @@ export function pageType(text) {
   // Halaman berjudul jelas dicek dulu: formulir registrasi juga memuat tulisan "Passport No."
   if (/GUEST FOLIO/.test(t)) return 'folio';
   if (/REGISTRATION FORM/.test(t)) return 'registrasi';
+  if (/SURAT IZIN MENGEMUDI|DRIVING LICEN[SC]E/.test(t)) return 'sim';
   if (/\bNIK\b|PROVINSI|KEWARGANEGARAAN/.test(t)) return 'ktp';
+  // Label rusak pada KTP buram: cukup bila ada beberapa ciri lain.
+  if ([/KABUPATEN/, /KE.?.?DESA/, /KECAMATAN/, /AGAMA/, /STATUS PERKAWINAN/, /BERLAKU HINGGA/].filter((r) => r.test(t)).length >= 3) return 'ktp';
   if (/^\s*P[A-Z<][A-Z]{3}[A-Z<]*<</m.test(t) || /REPUBLIC OF|(PASSPORT|PASPOR)(?!\s*N)/.test(t)) return 'paspor';
-  if (/AGODA|TIKET|E-?VOUCHER|BOOKING ID|ITINERARY/.test(t)) return 'voucher';
+  if (/AGODA|TIKET|TRAVELOKA|E-?VOUCHER|BOOKING ID|ITINERARY/.test(t)) return 'voucher';
   return 'lain';
 }
 
 export function parseVoucher(text) {
   const tiket = text.match(/Itinerary\s*ID\s*[:\-]?\s*(\d{6,12})/i);
   if (tiket) return { idPesan: tiket[1], ota: 'Tiket.com' };
+  const loka = /traveloka/i.test(text) && text.match(/Itinerary\s*ID[\s\S]{0,40}?\b(\d{9,12})\b/i);
+  if (loka) return { idPesan: loka[1], ota: 'Traveloka' };
   const agoda = text.match(/(?:ID\s*Pesanan(?:\s*Agoda)?|Booking\s*ID)\D{0,40}?(\d{8,12})/i);
   return agoda ? { idPesan: agoda[1], ota: 'Agoda' } : {};
 }
@@ -104,7 +109,10 @@ const secondLine = (text) => {
 
 export function parseKtp(text) {
   const nikLine = text.match(/N[I1l]K\s*[:;=]?\s*([0-9OoDQIl|iLZzASsGbTBgq ]{14,24})/);
-  const nik = nikLine ? toDigits(nikLine[1]) : (text.match(/\b\d{16}\b/)?.[0] ?? '');
+  // Cadangan: baris yang isinya hampir hanya angka, mis. "5203072.06980001".
+  const exact = text.match(/N[I1l]K\s*[:;=]?\s*(\d{16})(?!\d)/)?.[1];
+  const nik = exact ?? (nikLine ? toDigits(nikLine[1]) : (text.match(/\b\d{16}\b/)?.[0]
+    ?? text.split('\n').map((l) => (/^[\d .:]{16,22}$/.test(l) ? l.replace(/\D/g, '') : '')).find((d) => d.length === 16) ?? ''));
   const lahir = text.match(/(\d{2})\s*[-–.]\s*(\d{2})\s*[-–.]\s*((?:19|20)\d{2})/);
   const jk = /PEREMPUAN/i.test(text) ? 'P' : /LAKI/i.test(text) ? 'L' : '';
   // Label sering salah eja ("Alamal", "RTFW", "KeVDosa"), jadi polanya dibuat longgar.
@@ -181,8 +189,28 @@ export function sameName(a, b) {
   return n >= Math.min(2, x.size, y.size) && n > 0;
 }
 
-// KTP diutamakan; paspor hanya dipakai bila tidak ada KTP.
-export const findIdPage = (pages) => pages.find((p) => p.type === 'ktp') ?? pages.find((p) => p.type === 'paspor');
+// Seberapa mirip teks dengan KTP yang terbaca tegak; dipakai memilih arah putaran foto.
+export const ktpScore = (text) => ['PROVINSI', 'NIK', 'Nama', 'Tempat', 'Ala', 'Kecamatan', 'Agama', 'Perkawinan']
+  .filter((w) => new RegExp(w, 'i').test(text)).length + (/^\W*PROVINSI/i.test(text) ? 3 : 0);
+
+// SIM: model baru bernomor 1-6, model lama berlabel "Nama/Alamat/No. SIM".
+export function parseSim(text) {
+  const lines = text.split('\n').map((l) => l.trim());
+  const nik = text.match(/\b\d{4}-\d{4}-\d{6}\b/)?.[0] ?? text.match(/No\.?\s*SIM\D{0,5}(\d{12,14})/i)?.[1] ?? '';
+  const nama = (value(text, 'Nama') || lines.find((l) => /^1\s*[.,]/.test(l))?.replace(/^1\s*[.,]\s*/, '') || '')
+    .replace(/\s+(PRIA|WANITA)$/i, '');
+  const old = lines.findIndex((l) => /^Alamat/i.test(l));
+  const start = old >= 0 ? old : lines.findIndex((l) => /(PRIA|WANITA)$/i.test(l)) + 1;
+  const end = lines.findIndex((l, i) => i > start && /^(Tempat|5\s*[.,])/i.test(l));
+  const alamat = start > 0 && end > start ? lines.slice(start, end)
+    .map((l) => l.replace(/^Alamat\s*:?\s*|^4\s*[.,]\s*/i, '')
+      .replace(/(?:\bRT\s*:?\s*)?\b(\d{1,3})\s*\/\s*(\d{1,3})(?!\d)/i, (_, rt, rw) => `, RT.${rt.padStart(3, '0')}, RW.${rw.padStart(3, '0')}, `))
+    .join(', ').replace(/(\s*,)+\s*/g, ', ').replace(/^, |, $/g, '') : '';
+  return { nik, nama, alamat, warn: ['Identitas dari SIM: nomor di atas nomor SIM, bukan NIK'] };
+}
+
+// KTP diutamakan, lalu paspor, lalu SIM.
+export const findIdPage = (pages) => ['ktp', 'paspor', 'sim'].map((t) => pages.find((p) => p.type === t)).find(Boolean);
 
 // Hanya 16 digit yang cocok dengan tanggal lahir (bila terbaca) yang diisikan.
 // Selain itu kosong: angka salah yang tampak meyakinkan lebih berbahaya daripada kolom kosong.
@@ -193,7 +221,7 @@ function readKtp(page) {
   for (const f of ['jalan', 'rt', 'kel', 'kec', 'kota', 'prov']) k[f] = pick(reads.map((r) => r[f]));
   // Baris yang dibaca ulang sendirian mempertahankan spasinya.
   const baris = (s = '') => s.replace(/^[^:]*:|^[^A-Z0-9]+/, '').trim();
-  if (baris(page.namaBaris)) k.nama = baris(page.namaBaris);
+  if (baris(page.namaBaris) && !/PROVINSI|KABUPATEN/.test(page.namaBaris)) k.nama = baris(page.namaBaris);
   const jalan = spaceStreet(baris(page.jalanBaris).replace(/^J[UI]?L\b\.?\s*/i, 'JL. '));
   const [lama, baru] = [bare(k.jalan), bare(jalan)];
   if (jalan && (!lama || (lama === baru && spaces(jalan) >= spaces(k.jalan)) || lostLetters(lama, baru) || lostLetters(baru, lama))) k.jalan = jalan;
@@ -206,14 +234,17 @@ function readKtp(page) {
   if (k.nama && second && !bare(k.nama).includes(bare(second))) k.nama = `${k.nama} ${second}`;
   // NIK diterima bila cocok dengan tanggal lahir dari salah satu bacaan.
   const dates = [...new Set(reads.map((r) => r.tglLahir).filter(Boolean))];
-  const niks = [...new Set([k.nik, ...reads.map((r) => r.nik)].filter((n) => /^\d{16}$/.test(n)))];
+  const niks = [...new Set([k.nik, ...reads.map((r) => r.nik), toDigits(baris(page.nikBaris))].filter((n) => /^\d{16}$/.test(n)))];
   k.tglLahir = dates[0] ?? '';
-  let nik = dates.length ? '' : niks[0] ?? '';
+  // Tidak ada yang cocok: tetap diisi bacaan pertama, peringatan menyuruh cek manual.
+  let nik = niks[0] ?? '';
+  let ragu = Boolean(nik);
+  if (!dates.length) ragu = false;
   for (const n of niks) {
     const d = dates.find((x) => !checkNik(n, x, k.jk).length);
-    if (d) { nik = n; k.tglLahir = d; break; }
+    if (d) { nik = n; k.tglLahir = d; ragu = false; break; }
   }
-  return { ...k, nik };
+  return { ...k, nik, ragu };
 }
 
 // Ejaan dari folio dipakai hanya bila huruf yang sama memang terbaca di dokumen.
@@ -230,7 +261,7 @@ export function buildRecord(fileName, pages) {
   const folio = parseFolio(all('folio'));
   const voucher = parseVoucher(all('voucher'));
   const idPage = findIdPage(pages);
-  const id = !idPage ? {} : idPage.type === 'ktp' ? readKtp(idPage) : parsePassport(idPage.text);
+  const id = !idPage ? {} : idPage.type === 'ktp' ? readKtp(idPage) : idPage.type === 'sim' ? parseSim(idPage.text) : parsePassport(idPage.text);
   const namaTamu = folio.namaTamu || fileName.replace(/\.pdf$/i, '').replace(/^\d+[.\s]*/, '').trim();
   return {
     file: fileName,
@@ -245,6 +276,7 @@ export function buildRecord(fileName, pages) {
     idPesan: voucher.idPesan ?? '',
     ota: voucher.ota ?? '',
     mrzWarn: id.warn ?? [],
+    nikRagu: id.ragu ?? false,
     nikFoto: idPage?.nikFoto ?? '',
     checked: false,
   };
@@ -252,15 +284,16 @@ export function buildRecord(fileName, pages) {
 
 export function warnings(r) {
   const out = [];
-  if (!r.jenis) out.push('KTP/paspor tidak ditemukan');
+  if (!r.jenis) out.push('KTP/paspor/SIM tidak ditemukan');
   if (r.jenis === 'ktp') {
     if (!r.nik) out.push('NIK tidak terbaca, ketik dari foto');
     else out.push(...checkNik(r.nik, r.tglLahir, r.jk));
+    if (r.nik && r.nikRagu) out.push('NIK meragukan: cek manual dengan foto');
     if (r.nik && !r.checked) {
       out.push('Cocokkan NIK angka per angka dengan foto');
     }
   }
-  if (r.jenis === 'paspor') out.push(...r.mrzWarn);
+  if (r.jenis === 'paspor' || r.jenis === 'sim') out.push(...r.mrzWarn);
   if (r.nama && r.namaTamu && !sameName(r.nama, r.namaTamu)) out.push(`Nama di dokumen beda dengan tamu "${r.namaTamu}"`);
   if (!r.nama) out.push('Nama tidak terbaca');
   if (!r.idPesan) out.push('ID pemesanan tidak terbaca');

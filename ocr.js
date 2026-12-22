@@ -79,7 +79,7 @@ export async function rereadLines(canvas, boxes) {
     return l && boxes.find((b) => b.x > l.x2 && Math.abs((b.y + b.y2) - (l.y + l.y2)) < l.y2 - l.y);
   };
   return {
-    namaBaris: await line(nama), jalanBaris: await line(jalan),
+    namaBaris: await line(nama), jalanBaris: await line(jalan), nikBaris: await line(nik),
     kelBaris: await line(after(/^\s*Ke.{0,3}D/i)), kecBaris: await line(after(/^\s*Kec/i)),
     kotaBaris: await line(boxes.find((b) => /^\s*(KOTA|KABUPATEN)/i.test(b.text))),
   };

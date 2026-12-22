@@ -1,7 +1,7 @@
 // Semua data di sini fiktif.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pageType, parseKtp, parsePassport, parseVoucher, checkNik, mrzDigit, sameName, buildRecord, warnings, tidyName } from '../parser.js';
+import { pageType, parseKtp, parsePassport, parseVoucher, checkNik, mrzDigit, sameName, buildRecord, warnings, tidyName, ktpScore } from '../parser.js';
 
 const ktp = `PROVINSI CONTOH
 KOTA FIKTIF
@@ -66,9 +66,11 @@ test('Nama berantakan dirapikan hanya bila cocok dengan nama tamu', () => {
   assert.equal(buildRecord('1.pdf', page('— BUDI FIKTIF')).nama, 'BUDI FIKTIF');
 });
 
-test('NIK yang tidak cocok tanggal lahir dikosongkan', () => {
+test('NIK yang tidak cocok tanggal lahir diberi tanda cek manual', () => {
   const nik = (text) => buildRecord('1.pdf', [{ type: 'ktp', text }]).nik;
-  assert.equal(nik(ktp.replace('15708900001', '15808900001')), '');
+  const bad = buildRecord('1.pdf', [{ type: 'ktp', text: ktp.replace('15708900001', '15808900001') }]);
+  assert.equal(bad.nik, '9901015808900001');
+  assert.ok(warnings(bad).some((w) => /cek manual/.test(w)));
   assert.equal(nik(ktp), '9901015708900001');
 });
 
@@ -125,4 +127,36 @@ test('nama panjang tidak dipotong, judul salah baca, RT tanpa garis miring', () 
   const r = buildRecord('1.pdf', [{ type: 'ktp', text }]);
   assert.equal(r.nama, 'DR. BUDI FIKTIF, M.PD');
   assert.equal(r.alamat, 'JL. MAWAR 1, RT.001, RW.012, CONTOH, JAWA TIMUR');
+});
+
+test('SIM model baru dan lama', () => {
+  const baru = 'SURAT IZIN MENGEMUDI\nC\n1111-2222-000333\n1. BUDI FIKTIF\n2. KOTA, 03-04-1980\n3. .-PRIA\n4. DUSUN CONTOH 022/005\nDESA FIKTIF\n5. SWASTA\n6. JATIM';
+  assert.equal(pageType(baru), 'sim');
+  const a = buildRecord('1.pdf', [{ type: 'sim', text: baru }]);
+  assert.deepEqual([a.nik, a.nama, a.alamat], ['1111-2222-000333', 'BUDI FIKTIF', 'DUSUN CONTOH, RT.022, RW.005, DESA FIKTIF']);
+  assert.ok(warnings(a).some((w) => /nomor SIM, bukan NIK/.test(w)));
+  const lama = 'SURAT IZIN MENGEMUDI A\nNama :BUDI FIKTIF PRIA\nAlamat: JL CONTOH 1\nRT:001/003DESA FIKTIF\nKOTA CONTOH\nTempat & :KOTA\nNo. SIM :111122223333';
+  const b = buildRecord('1.pdf', [{ type: 'sim', text: lama }]);
+  assert.deepEqual([b.nik, b.nama, b.alamat], ['111122223333', 'BUDI FIKTIF', 'JL CONTOH 1, RT.001, RW.003, DESA FIKTIF, KOTA CONTOH']);
+});
+
+test('voucher Traveloka', () => {
+  assert.deepEqual(parseVoucher('traveloka Itinerary ID\nKota: Contoh 1000000009'), { idPesan: '1000000009', ota: 'Traveloka' });
+});
+
+test('KTP dengan label rusak tetap dikenali, skor dipakai untuk arah foto', () => {
+  const text = 'KABUPATENCONTOH\nNama BUDI\nKerDesa X\nKecamatan Y\nAgama ISLAM';
+  assert.equal(pageType(text), 'ktp');
+  assert.ok(ktpScore('PROVINSI X\nNIK 1\nAlamat\nAgama') > ktpScore('amagA tamalA'));
+});
+
+test('NIK yang tidak cocok tanggal lahir tetap diisi dan ditandai cek manual', () => {
+  const r = buildRecord('1.pdf', [{ type: 'ktp', text: 'NIK : 9901015708900001\nTgl Lahir : X, 17-08-1905' }]);
+  assert.equal(r.nik, '9901015708900001');
+  assert.ok(warnings(r).some((w) => /cek manual/.test(w)));
+});
+
+test('KTP tertimpa struk: NIK tidak tercampur, judul provinsi bukan nama', () => {
+  const r = buildRecord('1.pdf', [{ type: 'ktp', text: 'NIK :9901015708900001 TLE 2\nNama BUDI FIKTIF', namaBaris: 'PROVINSI CONTOH' }]);
+  assert.deepEqual([r.nik, r.nama], ['9901015708900001', 'BUDI FIKTIF']);
 });

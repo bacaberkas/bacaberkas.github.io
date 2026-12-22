@@ -1,7 +1,7 @@
 // Data tamu hanya hidup di variabel memori; tidak ada IndexedDB atau server.
 // Satu-satunya yang diingat browser: nomor update terakhir yang sudah dibaca.
 import * as pdfjs from './vendor/pdf.min.mjs';
-import { pageType, buildRecord, findIdPage, warnings, status } from './parser.js';
+import { pageType, ktpScore, buildRecord, findIdPage, warnings, status } from './parser.js';
 import { xlsx } from './xlsx.js';
 import { read, nikCrop, rereadLines, useGpu } from './ocr.js';
 import { CLIENT_ID, API_KEY } from './config.js';
@@ -9,7 +9,7 @@ import { CLIENT_ID, API_KEY } from './config.js';
 pdfjs.GlobalWorkerOptions.workerSrc = './vendor/pdf.worker.min.mjs';
 
 const $ = (id) => document.getElementById(id);
-const FIELDS = [['nik', 'NIK / No. Paspor'], ['nama', 'Nama'], ['alamat', 'Alamat'], ['idPesan', 'ID Pemesanan']];
+const FIELDS = [['nik', 'NIK / No. Paspor / No. SIM'], ['nama', 'Nama'], ['alamat', 'Alamat'], ['idPesan', 'ID Pemesanan']];
 let records = [], current = 0, pageNo = 0, zoom = 1, busy = false;
 
 // Hitung mundur sisa waktu. Perkiraan awal per file diperbaiki dengan hasil nyata; angkanya tidak pernah naik.
@@ -51,9 +51,19 @@ function dropBackground(g, c) {
   g.putImageData(img, 0, 0);
 }
 
+function rotate(source, turn) {
+  const c = document.createElement('canvas');
+  c.width = source.height; c.height = source.width;
+  const g = c.getContext('2d');
+  g.translate(c.width / 2, c.height / 2);
+  g.rotate(turn * Math.PI / 2);
+  g.drawImage(source, -source.width / 2, -source.height / 2);
+  return c;
+}
+
 let stop = false;
 async function readPdf(name, bytes, { state, tick }, report) {
-  const task = pdfjs.getDocument({ data: bytes });
+  const task = pdfjs.getDocument({ data: bytes, isEvalSupported: false });
   const pdf = await task.promise;
   const pages = [];
   state.pages = pdf.numPages;
@@ -64,10 +74,18 @@ async function readPdf(name, bytes, { state, tick }, report) {
     const page = await pdf.getPage(n);
     const base = page.getViewport({ scale: 1 });
     const viewport = page.getViewport({ scale: 1600 / Math.max(base.width, base.height) });
-    const canvas = document.createElement('canvas');
+    let canvas = document.createElement('canvas');
     canvas.width = viewport.width; canvas.height = viewport.height;
     await page.render({ canvasContext: canvas.getContext('2d'), viewport, intent: 'print' }).promise;
-    const { text, boxes } = await read(canvas);
+    let { text, boxes } = await read(canvas);
+    // Sebagian besar kotak teks berdiri tegak: foto miring, coba putar dua arah.
+    if (boxes.filter((b) => b.y2 - b.y > (b.x2 - b.x) * 1.5).length > boxes.length / 2) {
+      for (const turn of [1, -1]) {
+        const turned = rotate(canvas, turn);
+        const next = await read(turned);
+        if (ktpScore(next.text) > ktpScore(text)) { canvas = turned; ({ text, boxes } = next); break; }
+      }
+    }
     const type = pageType(text);
     let extra = {};
     if (type === 'ktp') {
