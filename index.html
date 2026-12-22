@@ -14,6 +14,10 @@
   <h1>Cek Data Tamu</h1>
   <span id="progress" role="status"></span>
   <button id="showResults" hidden>Lihat hasil</button>
+  <button id="newsButton" aria-label="Riwayat update">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0"/></svg>
+    <span id="newsDot" hidden></span>
+  </button>
 </header>
 <div id="loading" hidden>
   <progress id="bar" max="1" value="0" aria-label="Proses membaca"></progress>
@@ -21,7 +25,12 @@
 </div>
 <p id="update" hidden>Versi baru tersedia. Download hasil Anda dulu, lalu muat ulang halaman.</p>
 
-<p id="skipped" role="status" hidden></p>
+<div id="summary" hidden><span id="summaryText" role="status"></span> <button id="more" hidden></button></div>
+
+<dialog id="news" aria-labelledby="newsTitle">
+  <form method="dialog"><h2 id="newsTitle">Riwayat update</h2><button>Tutup</button></form>
+  <div id="newsList"></div>
+</dialog>
 
 <section id="start">
   <p>Data hanya ada selama tab ini terbuka. Tidak ada yang disimpan.</p>

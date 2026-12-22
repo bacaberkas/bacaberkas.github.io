@@ -1,4 +1,5 @@
-// Data tamu hanya hidup di variabel memori; tidak ada localStorage, IndexedDB, atau server.
+// Data tamu hanya hidup di variabel memori; tidak ada IndexedDB atau server.
+// Satu-satunya yang diingat browser: nomor update terakhir yang sudah dibaca.
 import * as pdfjs from './vendor/pdf.min.mjs';
 import { pageType, buildRecord, findIdPage, warnings, status } from './parser.js';
 import { xlsx } from './xlsx.js';
@@ -56,7 +57,7 @@ async function readPdf(name, bytes, { state, tick }, report) {
     const viewport = page.getViewport({ scale: 1600 / Math.max(base.width, base.height) });
     const canvas = document.createElement('canvas');
     canvas.width = viewport.width; canvas.height = viewport.height;
-    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport, intent: 'print' }).promise;
     const { text, boxes } = await read(canvas);
     const type = pageType(text);
     let extra = {};
@@ -84,24 +85,23 @@ async function readPdf(name, bytes, { state, tick }, report) {
 const MAX_FILES = 30; // batas sekali baca, supaya browser tidak berat
 
 // sources: [{name, load: () => Promise<ArrayBuffer>}]
-async function process(sources) {
+let pending = [], failed = [];
+async function process(sources, more = false) {
   if (busy || !sources.length) return;
   busy = true;
-  records.forEach((r) => r.pages.forEach((p) => URL.revokeObjectURL(p.url)));
-  records = [];
+  if (!more) {
+    records.forEach((r) => r.pages.forEach((p) => URL.revokeObjectURL(p.url)));
+    records = []; failed = [];
+  }
   $('error').textContent = '';
-  const skipped = sources.slice(MAX_FILES).map((s) => s.name);
-  sources = sources.slice(0, MAX_FILES);
-  $('skipped').hidden = !skipped.length;
-  $('skipped').textContent = skipped.length
-    ? `Maksimal ${MAX_FILES} PDF sekali baca. ${skipped.length} file tidak ikut: ${skipped.join(', ')}. Baca file itu setelah hasil yang ini di-download.`
-    : '';
-  const failed = [];
-  const loading = startLoading(sources.length);
-  for (const [i, s] of sources.entries()) {
+  $('summary').hidden = true;
+  pending = sources.slice(MAX_FILES);
+  const batch = sources.slice(0, MAX_FILES);
+  const loading = startLoading(batch.length);
+  for (const [i, s] of batch.entries()) {
     Object.assign(loading.state, { file: i, page: 0 });
     if (i) loading.fileDone();
-    const report = (t) => { $('step').textContent = `Membaca tamu ${i + 1} dari ${sources.length}, ${t}`; };
+    const report = (t) => { $('step').textContent = `Membaca tamu ${i + 1} dari ${batch.length}, ${t}`; };
     report('mengambil file');
     try {
       records.push(await readPdf(s.name, await s.load(), loading, report));
@@ -115,8 +115,20 @@ async function process(sources) {
   busy = false;
   stopLoading();
   updateHeader();
-  if (failed.length) alert(`Gagal dibaca: ${failed.join(', ')}`);
+  showSummary();
 }
+
+function showSummary() {
+  $('summaryText').textContent = [
+    `${records.length} file berhasil dibaca.`,
+    failed.length && `${failed.length} gagal: ${failed.join(', ')}.`,
+    pending.length && `${pending.length} belum dibaca (maksimal ${MAX_FILES} sekali baca).`,
+  ].filter(Boolean).join(' ');
+  $('more').hidden = !pending.length;
+  $('more').textContent = `Baca ${Math.min(MAX_FILES, pending.length)} berikutnya`;
+  $('summary').hidden = false;
+}
+$('more').onclick = () => process(pending, true);
 
 function view(name) {
   for (const id of ['start', 'review', 'results']) $(id).hidden = id !== name;
@@ -292,11 +304,40 @@ $('drive').onclick = () => {
 
 window.addEventListener('beforeunload', (e) => { if (records.length) e.preventDefault(); });
 
+// Riwayat update. Titik merah muncul bila ada nomor yang belum pernah dibuka.
+let latest = 0;
+async function loadNews() {
+  try {
+    const news = await (await fetch('changelog.json', { cache: 'no-store' })).json();
+    latest = news[0].versi;
+    $('newsList').replaceChildren(...news.map((n, i) => {
+      const box = document.createElement('details');
+      box.open = i === 0;
+      box.append(Object.assign(document.createElement('summary'), { textContent: `Update ${n.versi} · ${n.tanggal} · ${n.judul}` }));
+      for (const [key, label] of [['berhasil', 'Berhasil'], ['belum', 'Belum berhasil / perlu dicek']]) {
+        if (!n[key]?.length) continue;
+        const list = document.createElement('ul');
+        list.className = key;
+        list.append(...n[key].map((t) => Object.assign(document.createElement('li'), { textContent: t })));
+        box.append(Object.assign(document.createElement('h3'), { textContent: label }), list);
+      }
+      return box;
+    }));
+    $('newsDot').hidden = latest <= +(localStorage.getItem('updateDibaca') ?? 0);
+  } catch { /* offline: abaikan */ }
+}
+$('newsButton').onclick = () => {
+  $('news').showModal();
+  localStorage.setItem('updateDibaca', latest);
+  $('newsDot').hidden = true;
+};
+loadNews();
+
 let version;
 async function checkVersion() {
   try {
     const v = (await (await fetch('version.json', { cache: 'no-store' })).json()).version;
-    if (version && v !== version) $('update').hidden = false;
+    if (version && v !== version) { $('update').hidden = false; loadNews(); }
     version ??= v;
   } catch { /* offline: abaikan */ }
 }

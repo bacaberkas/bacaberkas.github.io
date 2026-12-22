@@ -13,8 +13,19 @@ input, textarea { font:inherit; width:100%; padding:7px 9px; border:1px solid va
 #loading { padding:8px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
 #loading p { margin:4px 0 0; font-size:13px; font-variant-numeric:tabular-nums; }
 #bar { width:100%; height:10px; accent-color:var(--accent); }
-#update, #skipped { margin:0; padding:8px 16px; background:var(--warnbg); }
-#skipped { max-height:4.5em; overflow:auto; }
+#update, #summary { margin:0; padding:8px 16px; background:var(--warnbg); }
+#summary { max-height:6em; overflow:auto; }
+#newsButton { position:relative; display:grid; place-items:center; }
+#newsDot { position:absolute; top:3px; right:5px; width:9px; height:9px; border-radius:50%; background:#c62828; }
+#news { width:min(560px, 92vw); max-height:85vh; border:1px solid var(--line); border-radius:10px; padding:16px; }
+#news::backdrop { background:rgb(0 0 0 / .4); }
+#news form { display:flex; justify-content:space-between; align-items:center; }
+#news h2 { font-size:17px; margin:0; }
+#news details { border-top:1px solid var(--line); padding:10px 0; }
+#news summary { cursor:pointer; font-weight:600; }
+#news h3 { font-size:13px; margin:10px 0 0; }
+#news ul { margin:4px 0 0; padding-left:20px; }
+#news .belum li { color:var(--warn); }
 #start { max-width:560px; margin:40px auto; padding:0 16px; display:grid; gap:12px; }
 #error { color:#a11; }
 #review { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,3fr) minmax(320px,2fr); }

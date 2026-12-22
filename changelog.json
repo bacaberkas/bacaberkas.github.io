@@ -1,0 +1,13 @@
+[
+  {"versi": 24, "tanggal": "22 Des 2026", "judul": "Baca berikutnya dan riwayat update",
+   "berhasil": ["Tombol \"Baca 30 berikutnya\", hasil digabung dengan yang sudah dibaca", "Ringkasan jumlah file yang berhasil dan gagal", "Tetap membaca walau Anda pindah tab", "Halaman riwayat update di ikon lonceng"],
+   "belum": ["Komputer yang tidur atau tab yang ditutup tetap menghentikan pembacaan"]},
+  {"versi": 23, "tanggal": "22 Des 2026", "judul": "Batas 30 file",
+   "berhasil": ["Maksimal 30 PDF sekali baca, sisanya diberitahukan"]},
+  {"versi": 22, "tanggal": "22 Des 2026", "judul": "Tanpa login dan online",
+   "berhasil": ["Folder Drive publik bisa dibaca tanpa login", "Program online"],
+   "belum": ["Login Google di alamat online belum diuji"]},
+  {"versi": 21, "tanggal": "22 Des 2026", "judul": "Pembacaan nama dan alamat",
+   "berhasil": ["Nama dan nama jalan di KTP terbaca lengkap dengan spasi", "Tanda petik pada nama paspor"],
+   "belum": ["Tanda petik belum diuji pada paspor asli utuh", "NIK tetap harus dicocokkan dengan foto"]}
+]
