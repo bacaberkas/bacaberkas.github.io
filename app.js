@@ -82,26 +82,26 @@ async function readPdf(name, bytes, { state, tick }, report) {
   return { ...buildRecord(name, pages), pages };
 }
 
-const MAX_FILES = 30; // batas sekali baca, supaya browser tidak berat
+const MAX_FILES = 100; // per sesi, supaya browser tidak berat
 
 // sources: [{name, load: () => Promise<ArrayBuffer>}]
-let pending = [], failed = [];
-async function process(sources, more = false) {
+let all = [], first = 1, taken = 0, failed = [];
+async function process(sources, from = Math.max(1, Math.floor(+$('from').value) || 1)) {
   if (busy || !sources.length) return;
+  const batch = sources.slice(from - 1, from - 1 + MAX_FILES);
+  if (!batch.length) { $('error').textContent = `Hanya ada ${sources.length} file, tidak bisa mulai dari file ke-${from}.`; return; }
   busy = true;
-  if (!more) {
-    records.forEach((r) => r.pages.forEach((p) => URL.revokeObjectURL(p.url)));
-    records = []; failed = [];
-  }
+  records.forEach((r) => r.pages.forEach((p) => URL.revokeObjectURL(p.url)));
+  records = []; failed = []; current = 0;
+  all = sources; first = from; taken = batch.length;
+  view('start');
   $('error').textContent = '';
   $('summary').hidden = true;
-  pending = sources.slice(MAX_FILES);
-  const batch = sources.slice(0, MAX_FILES);
   const loading = startLoading(batch.length);
   for (const [i, s] of batch.entries()) {
     Object.assign(loading.state, { file: i, page: 0 });
     if (i) loading.fileDone();
-    const report = (t) => { $('step').textContent = `Membaca tamu ${i + 1} dari ${batch.length}, ${t}`; };
+    const report = (t) => { $('step').textContent = `Membaca file ke-${from + i} (${i + 1} dari ${batch.length}), ${t}`; };
     report('mengambil file');
     try {
       records.push(await readPdf(s.name, await s.load(), loading, report));
@@ -119,16 +119,19 @@ async function process(sources, more = false) {
 }
 
 function showSummary() {
+  const next = first + taken;
   $('summaryText').textContent = [
-    `${records.length} file berhasil dibaca.`,
+    `File ke-${first} sampai ${next - 1} dari ${all.length}: ${records.length} berhasil dibaca.`,
     failed.length && `${failed.length} gagal: ${failed.join(', ')}.`,
-    pending.length && `${pending.length} belum dibaca (maksimal ${MAX_FILES} sekali baca).`,
   ].filter(Boolean).join(' ');
-  $('more').hidden = !pending.length;
-  $('more').textContent = `Baca ${Math.min(MAX_FILES, pending.length)} berikutnya`;
+  $('more').hidden = next > all.length;
+  $('more').textContent = `Lanjut file ${next}–${Math.min(next + MAX_FILES - 1, all.length)}`;
   $('summary').hidden = false;
 }
-$('more').onclick = () => process(pending, true);
+$('more').onclick = () => {
+  if (records.length && !confirm('Sudah Download Excel? Hasil sesi ini akan dihapus dari layar.')) return;
+  process(all, first + taken);
+};
 
 function view(name) {
   for (const id of ['start', 'review', 'results']) $(id).hidden = id !== name;
@@ -242,7 +245,7 @@ $('copyAll').onclick = async () => {
 $('download').onclick = () => {
   if (!confirmUnchecked()) return;
   const url = URL.createObjectURL(xlsx([HEAD, ...rows()]));
-  Object.assign(document.createElement('a'), { href: url, download: 'data-tamu.xlsx' }).click();
+  Object.assign(document.createElement('a'), { href: url, download: `data-tamu-${first}-${first + taken - 1}.xlsx` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 

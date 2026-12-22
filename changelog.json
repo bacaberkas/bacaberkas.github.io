@@ -1,4 +1,7 @@
 [
+  {"versi": 25, "tanggal": "22 Des 2026", "judul": "100 file per sesi",
+   "berhasil": ["Membaca otomatis sampai 100 file per sesi", "Kolom \"Mulai dari file ke-\"", "Tombol lanjut ke 100 file berikutnya (menggantikan tombol 30 berikutnya)", "Nama file Excel memuat nomor urutnya"],
+   "belum": ["Belum diuji dengan ratusan file asli"]},
   {"versi": 24, "tanggal": "22 Des 2026", "judul": "Baca berikutnya dan riwayat update",
    "berhasil": ["Tombol \"Baca 30 berikutnya\", hasil digabung dengan yang sudah dibaca", "Ringkasan jumlah file yang berhasil dan gagal", "Tetap membaca walau Anda pindah tab", "Halaman riwayat update di ikon lonceng"],
    "belum": ["Komputer yang tidur atau tab yang ditutup tetap menghentikan pembacaan"]},

@@ -34,7 +34,10 @@
 
 <section id="start">
   <p>Data hanya ada selama tab ini terbuka. Tidak ada yang disimpan.</p>
-  <p>Maksimal 30 PDF sekali baca. Jika lebih, 30 file pertama (urut nama) yang dibaca.</p>
+  <p>Maksimal 100 PDF per sesi (urut nama). Setelah selesai, Download Excel lalu lanjut ke 100 berikutnya.</p>
+  <label>Mulai dari file ke-
+    <input id="from" type="number" min="1" value="1">
+  </label>
   <label>Link folder Google Drive
     <input id="folder" type="url" placeholder="https://drive.google.com/drive/folders/...">
   </label>
