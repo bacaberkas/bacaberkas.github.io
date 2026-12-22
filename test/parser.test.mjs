@@ -1,7 +1,7 @@
 // Semua data di sini fiktif.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pageType, parseKtp, parsePassport, parseVoucher, checkNik, mrzDigit, sameName, buildRecord, warnings } from '../parser.js';
+import { pageType, parseKtp, parsePassport, parseVoucher, checkNik, mrzDigit, sameName, buildRecord, warnings, tidyName } from '../parser.js';
 
 const ktp = `PROVINSI CONTOH
 KOTA FIKTIF
@@ -116,4 +116,13 @@ test('format alamat dengan RT, RW, kota, dan provinsi', () => {
   const text = 'PROVINSIJAWATIMUR\nKOTA CONTOH\nNIK 1\nAlamat : JL. FIKTIF I/48\nRT/RW : 002/006\nKel/Desa : DESACONTOH\nKecamatan : PERCOBAAN';
   const r = buildRecord('1.pdf', [{ type: 'ktp', text, kelBaris: ':DESA CONTOH' }]);
   assert.equal(r.alamat, 'JL. FIKTIF I/48, RT.002, RW.006, DESA CONTOH, PERCOBAAN, CONTOH, JAWA TIMUR');
+});
+
+test('nama panjang tidak dipotong, judul salah baca, RT tanpa garis miring', () => {
+  assert.equal(tidyName('BUDI FIKTIF PRAKOSO', 'BUDI FIKTIF P'), 'BUDI FIKTIF PRAKOSO');
+  assert.equal(tidyName('BUDIFIKTIFF', 'Budi Fiktif'), 'BUDI FIKTIF');
+  const text = 'PRCVINSIJAWATIUR\nKABUFATENCONTOH\nName :DR. BUDI\nFIKTIF, M.PD\nTempet/Tgl Lahir : X\nAlamat :JLMAWAR 1\nRTRW :001012';
+  const r = buildRecord('1.pdf', [{ type: 'ktp', text }]);
+  assert.equal(r.nama, 'DR. BUDI FIKTIF, M.PD');
+  assert.equal(r.alamat, 'JL. MAWAR 1, RT.001, RW.012, CONTOH, JAWA TIMUR');
 });

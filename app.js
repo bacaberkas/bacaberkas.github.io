@@ -44,12 +44,21 @@ function stopLoading() {
   $('loading').hidden = true;
 }
 
+// Latar KTP berwarna terang di salah satu kanal; teks hitam gelap di semua kanal.
+function dropBackground(g, c) {
+  const img = g.getImageData(0, 0, c.width, c.height), p = img.data;
+  for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = Math.max(p[i], p[i + 1], p[i + 2]);
+  g.putImageData(img, 0, 0);
+}
+
+let stop = false;
 async function readPdf(name, bytes, { state, tick }, report) {
   const task = pdfjs.getDocument({ data: bytes });
   const pdf = await task.promise;
   const pages = [];
   state.pages = pdf.numPages;
   for (let n = 1; n <= pdf.numPages; n++) {
+    if (stop) { await task.destroy(); throw new Error('dihentikan'); }
     report(`halaman ${n}/${pdf.numPages}`);
     tick();
     const page = await pdf.getPage(n);
@@ -63,12 +72,13 @@ async function readPdf(name, bytes, { state, tick }, report) {
     let extra = {};
     if (type === 'ktp') {
       const alts = [];
-      for (const [scale, filter] of [[0.6, 'none'], [0.45, 'none'], [1, 'blur(1px)']]) {
+      for (const [scale, filter] of [[0.6, 'none'], [1, 'colour'], [1, 'blur(1px)']]) {
         const small = document.createElement('canvas');
         small.width = canvas.width * scale; small.height = canvas.height * scale;
         const g = small.getContext('2d');
-        g.filter = filter;
+        g.filter = filter === 'colour' ? 'none' : filter;
         g.drawImage(canvas, 0, 0, small.width, small.height);
+        if (filter === 'colour') dropBackground(g, small);
         alts.push((await read(small)).text);
       }
       extra = { nikFoto: nikCrop(canvas, boxes), alts, ...await rereadLines(canvas, boxes) };
@@ -91,6 +101,8 @@ async function process(sources, from = Math.max(1, Math.floor(+$('from').value) 
   const batch = sources.slice(from - 1, from - 1 + MAX_FILES);
   if (!batch.length) { $('error').textContent = `Hanya ada ${sources.length} file, tidak bisa mulai dari file ke-${from}.`; return; }
   busy = true;
+  stop = false;
+  $('stop').disabled = false;
   records.forEach((r) => r.pages.forEach((p) => URL.revokeObjectURL(p.url)));
   records = []; failed = []; current = 0;
   all = sources; first = from; taken = batch.length;
@@ -108,9 +120,9 @@ async function process(sources, from = Math.max(1, Math.floor(+$('from').value) 
       if (records.length === 1) show(0);
       else updateHeader();
     } catch (e) {
-      console.error(e);
-      failed.push(s.name);
+      if (!stop) { console.error(e); failed.push(s.name); }
     }
+    if (stop) { taken = records.length + failed.length; break; }
   }
   busy = false;
   stopLoading();
@@ -121,13 +133,15 @@ async function process(sources, from = Math.max(1, Math.floor(+$('from').value) 
 function showSummary() {
   const next = first + taken;
   $('summaryText').textContent = [
-    `File ke-${first} sampai ${next - 1} dari ${all.length}: ${records.length} berhasil dibaca.`,
+    stop && 'Dihentikan.',
+    taken ? `File ke-${first} sampai ${next - 1} dari ${all.length}: ${records.length} berhasil dibaca.` : 'Belum ada file yang selesai dibaca.',
     failed.length && `${failed.length} gagal: ${failed.join(', ')}.`,
   ].filter(Boolean).join(' ');
   $('more').hidden = next > all.length;
   $('more').textContent = `Lanjut file ${next}–${Math.min(next + MAX_FILES - 1, all.length)}`;
   $('summary').hidden = false;
 }
+$('stop').onclick = () => { stop = true; $('stop').disabled = true; $('step').textContent = 'Menghentikan…'; };
 $('more').onclick = () => {
   if (records.length && !confirm('Sudah Download Excel? Hasil sesi ini akan dihapus dari layar.')) return;
   process(all, first + taken);

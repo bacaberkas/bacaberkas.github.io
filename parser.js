@@ -37,21 +37,33 @@ const value = (text, label) => {
 
 // Format: JALAN, RT.002, RW.006, KELURAHAN, KECAMATAN, KOTA, PROVINSI
 const joinAddress = ({ jalan, rt, kel, kec, kota, prov }) => {
-  const m = rt?.match(/(\d{1,3})\D+(\d{1,3})/);
-  const rtrw = m ? `RT.${m[1].padStart(3, '0')}, RW.${m[2].padStart(3, '0')}` : rt && `RT/RW ${rt}`;
+  const m = rt?.match(/^\D*(\d{3})\D{0,3}(\d{3})(?!\d)/);
+  const rtrw = m ? `RT.${m[1]}, RW.${m[2]}` : rt && `RT/RW ${rt}`;
   return [jalan, rtrw, kel, kec, kota, prov].filter(Boolean).join(', ');
 };
 
 // Nama provinsi dicocokkan tanpa spasi, karena OCR sering menempelkannya (JAWATIMUR).
 const PROVINCES = ['ACEH', 'SUMATERA UTARA', 'SUMATERA BARAT', 'RIAU', 'KEPULAUAN RIAU', 'JAMBI', 'SUMATERA SELATAN', 'KEPULAUAN BANGKA BELITUNG', 'BENGKULU', 'LAMPUNG', 'DKI JAKARTA', 'BANTEN', 'JAWA BARAT', 'JAWA TENGAH', 'DI YOGYAKARTA', 'DAERAH ISTIMEWA YOGYAKARTA', 'JAWA TIMUR', 'BALI', 'NUSA TENGGARA BARAT', 'NUSA TENGGARA TIMUR', 'KALIMANTAN BARAT', 'KALIMANTAN TENGAH', 'KALIMANTAN SELATAN', 'KALIMANTAN TIMUR', 'KALIMANTAN UTARA', 'SULAWESI UTARA', 'GORONTALO', 'SULAWESI TENGAH', 'SULAWESI BARAT', 'SULAWESI SELATAN', 'SULAWESI TENGGARA', 'MALUKU', 'MALUKU UTARA', 'PAPUA', 'PAPUA BARAT', 'PAPUA SELATAN', 'PAPUA TENGAH', 'PAPUA PEGUNUNGAN', 'PAPUA BARAT DAYA'];
 const squash = (s) => s.toUpperCase().replace(/[^A-Z]/g, '');
-const cityName = (s) => spaceStreet(s.toUpperCase().replace(/^\W*(KOTA|KABUPATEN)\s*(ADM(INISTRASI|\.)?\s*)?/, '').replace(/[^A-Z .]/g, '').trim());
+// Jarak ubah antar kata (huruf ganti/hilang/tambah).
+const distance = (a, b) => {
+  let row = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] !== b[j - 1]));
+    row = next;
+  }
+  return row[b.length];
+};
+const CITY = /^\W*(KOTA|KAB[A-Z]{2,6}EN)/i;
+const cityName = (s) => spaceStreet(s.toUpperCase().replace(CITY, '').replace(/^\s*ADM(INISTRASI|\.)?/, '').replace(/[^A-Z .]/g, '').trim());
 const parseRegion = (text) => {
   const lines = text.split('\n');
-  const i = lines.findIndex((l) => /PROVINSI/i.test(l));
-  const found = i < 0 ? '' : squash(lines[i].replace(/.*PROVINSI/i, ''));
-  const prov = PROVINCES.find((p) => squash(p) === found) ?? '';
-  const line = lines.find((l) => /^\W*(KOTA|KABUPATEN)/i.test(l)) ?? (prov === 'DKI JAKARTA' ? lines[i + 1] ?? '' : '');
+  const i = lines.findIndex((l) => /^\W*P[A-Z]{1,3}V[I1L]NS/i.test(l));
+  const found = i < 0 ? '' : squash(lines[i].replace(/^.*?NS[I1L]/i, ''));
+  const [best] = found.length < 3 ? [] : PROVINCES.map((p) => [p, distance(squash(p), found)]).sort((a, b) => a[1] - b[1]);
+  const prov = best && best[1] <= Math.min(3, found.length / 3) ? best[0] : '';
+  const line = lines.find((l) => CITY.test(l)) ?? (prov === 'DKI JAKARTA' ? lines[i + 1] ?? '' : '');
   return { prov, kota: cityName(line) };
 };
 
@@ -64,10 +76,17 @@ const lostLetters = (a, b) => {
 };
 
 // Nilai tersering (seri: yang terpanjang), lalu diganti bacaan yang lebih lengkap bila ada.
+const bare = (s) => s.replace(/[^A-Z0-9]/g, '');
+const spaces = (s) => s.split(' ').length;
 const pick = (list) => {
-  const count = new Map();
-  for (const v of list.filter(Boolean)) count.set(v, (count.get(v) ?? 0) + 1);
-  const ranked = [...count].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length).map(([v]) => v);
+  const groups = new Map();
+  for (const v of list.filter(Boolean)) {
+    const g = groups.get(bare(v)) ?? { n: 0, v };
+    g.n++;
+    if (spaces(v) > spaces(g.v)) g.v = v;
+    groups.set(bare(v), g);
+  }
+  const ranked = [...groups.values()].sort((a, b) => b.n - a.n || b.v.length - a.v.length).map((g) => g.v);
   return ranked.find((v) => lostLetters(v, ranked[0])) ?? ranked[0] ?? '';
 };
 
@@ -76,19 +95,26 @@ const spaceStreet = (s) => s
   .replace(/([A-Z]{4,})(BARAT|TIMUR|UTARA|SELATAN|TENGAH|RAYA|DALAM)(?![A-Z])/g, '$1 $2')
   .replace(/([A-Z]{3,})(?=\d)/g, '$1 ');
 
+const secondLine = (text) => {
+  const lines = text.split('\n');
+  const i = lines.findIndex((l) => /^\W*Temp/i.test(l));
+  const l = lines[i - 1]?.trim() ?? '';
+  return i > 1 && /^[A-Z][A-Z .,'’]{3,}$/.test(l) && /^\W*Nam|^\s*:/i.test(lines[i - 2]) ? l : '';
+};
+
 export function parseKtp(text) {
   const nikLine = text.match(/N[I1l]K\s*[:;=]?\s*([0-9OoDQIl|iLZzASsGbTBgq ]{14,24})/);
   const nik = nikLine ? toDigits(nikLine[1]) : (text.match(/\b\d{16}\b/)?.[0] ?? '');
   const lahir = text.match(/(\d{2})\s*[-–.]\s*(\d{2})\s*[-–.]\s*((?:19|20)\d{2})/);
   const jk = /PEREMPUAN/i.test(text) ? 'P' : /LAKI/i.test(text) ? 'L' : '';
   // Label sering salah eja ("Alamal", "RTFW", "KeVDosa"), jadi polanya dibuat longgar.
-  const jalan = spaceStreet(value(text, 'A[a-z]{1,3}a[tl]').replace(/^J[UI]?L\b\.?\s*/i, 'JL. '));
-  const rt = value(text, 'RT.{0,3}?W{1,2}');
+  const jalan = spaceStreet(value(text, 'A[a-z]{1,3}a[tl]').replace(/^J[UI]?L(\b\.?\s*|(?=[A-Z]{3}))/i, 'JL. '));
+  const rt = value(text, 'RT.{0,3}?W{1,2}') || (text.match(/(?<!\d)\d{3}\s*[\/:]\s*\d{3}(?!\d)/)?.[0] ?? '');
   const kel = value(text, 'Ke[a-z]{0,2}\\W?D[a-z]{2,3}');
   const kec = value(text, 'Kec[a-z.]{4,7}');
   const { kota, prov } = parseRegion(text);
   const alamat = joinAddress({ jalan, rt, kel, kec, kota, prov });
-  return { jalan, rt, kel, kec, kota, prov, nik, nama: value(text, 'Nam[a-z]'), tglLahir: lahir ? `${lahir[1]}-${lahir[2]}-${lahir[3]}` : '', jk, alamat };
+  return { jalan, rt, kel, kec, kota, prov, nik, nama: value(text, 'Nam[a-z]'), nama2: secondLine(text), tglLahir: lahir ? `${lahir[1]}-${lahir[2]}-${lahir[3]}` : '', jk, alamat };
 }
 
 // Mengembalikan daftar peringatan; kosong berarti cocok.
@@ -167,24 +193,36 @@ function readKtp(page) {
   for (const f of ['jalan', 'rt', 'kel', 'kec', 'kota', 'prov']) k[f] = pick(reads.map((r) => r[f]));
   // Baris yang dibaca ulang sendirian mempertahankan spasinya.
   const baris = (s = '') => s.replace(/^[^:]*:|^[^A-Z0-9]+/, '').trim();
-  const bare = (s) => s.replace(/[^A-Z0-9]/g, '');
   if (baris(page.namaBaris)) k.nama = baris(page.namaBaris);
   const jalan = spaceStreet(baris(page.jalanBaris).replace(/^J[UI]?L\b\.?\s*/i, 'JL. '));
   const [lama, baru] = [bare(k.jalan), bare(jalan)];
-  if (jalan && (!lama || lama === baru || lostLetters(lama, baru) || lostLetters(baru, lama))) k.jalan = jalan;
+  if (jalan && (!lama || (lama === baru && spaces(jalan) >= spaces(k.jalan)) || lostLetters(lama, baru) || lostLetters(baru, lama))) k.jalan = jalan;
   for (const [f, v] of [['kel', baris(page.kelBaris)], ['kec', baris(page.kecBaris)], ['kota', cityName(page.kotaBaris ?? '')]]) {
-    if (v && (!k[f] || bare(k[f]) === bare(v))) k[f] = v;
+    if (v && (!k[f] || (bare(k[f]) === bare(v) && spaces(v) >= spaces(k[f])))) k[f] = v;
   }
   k.alamat = joinAddress(k);
-  for (const f of ['nik', 'nama', 'tglLahir', 'jk']) k[f] ||= reads.find((r) => r[f])?.[f] ?? '';
-  const ok = /^\d{16}$/.test(k.nik) && (!k.tglLahir || !checkNik(k.nik, k.tglLahir, k.jk).length);
-  return { ...k, nik: ok ? k.nik : '' };
+  for (const f of ['nik', 'nama', 'jk']) k[f] ||= reads.find((r) => r[f])?.[f] ?? '';
+  const second = reads.find((r) => r.nama2)?.nama2;
+  if (k.nama && second && !bare(k.nama).includes(bare(second))) k.nama = `${k.nama} ${second}`;
+  // NIK diterima bila cocok dengan tanggal lahir dari salah satu bacaan.
+  const dates = [...new Set(reads.map((r) => r.tglLahir).filter(Boolean))];
+  const niks = [...new Set([k.nik, ...reads.map((r) => r.nik)].filter((n) => /^\d{16}$/.test(n)))];
+  k.tglLahir = dates[0] ?? '';
+  let nik = dates.length ? '' : niks[0] ?? '';
+  for (const n of niks) {
+    const d = dates.find((x) => !checkNik(n, x, k.jk).length);
+    if (d) { nik = n; k.tglLahir = d; break; }
+  }
+  return { ...k, nik };
 }
 
 // Ejaan dari folio dipakai hanya bila huruf yang sama memang terbaca di dokumen.
+// Ejaan dari folio dipakai hanya bila isinya sama (beda paling banyak 2 huruf), bukan versi singkatnya.
 const letters = (s) => s.toUpperCase().replace(/[^A-Z]/g, '');
-export const tidyName = (nama, namaTamu) =>
-  !/['’]/.test(nama) && letters(namaTamu).length > 5 && letters(nama).includes(letters(namaTamu)) ? namaTamu.toUpperCase() : nama;
+export const tidyName = (nama, namaTamu) => {
+  const [a, b] = [letters(nama), letters(namaTamu)];
+  return !/['’]/.test(nama) && b.length > 5 && Math.abs(a.length - b.length) < 3 && distance(a, b) <= 2 ? namaTamu.toUpperCase() : nama;
+};
 
 // pages: [{type, text, alts?, nikFoto?, namaBaris?, jalanBaris?}] -> satu baris data tamu
 export function buildRecord(fileName, pages) {
