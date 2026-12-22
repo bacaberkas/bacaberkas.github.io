@@ -37,6 +37,8 @@ Netlify, atau Cloudflare Pages. Jangan pernah memasukkan PDF tamu ke repository.
 Setiap rilis: naikkan angka di `version.json`. Tab yang masih terbuka akan
 menampilkan "Versi baru tersedia".
 
+Nama wilayah: `vendor/wilayah.json`, diolah dari github.com/cahyadsn/wilayah (MIT, lihat `vendor/LICENSE-wilayah`).
+
 ## Tes
 
     node --test

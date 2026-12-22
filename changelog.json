@@ -1,4 +1,7 @@
 [
+  {"versi": 29, "tanggal": "22 Des 2026", "judul": "Koreksi nama wilayah",
+   "berhasil": ["Kelurahan, kecamatan, kota, dan provinsi dikoreksi memakai daftar wilayah resmi"],
+   "belum": ["Nama jalan tidak ikut dikoreksi", "Bila terlalu kabur, nama wilayah dibiarkan seperti yang terbaca"]},
   {"versi": 28, "tanggal": "22 Des 2026", "judul": "SIM, Traveloka, KTP miring",
    "berhasil": ["SIM dikenali (nomor SIM, nama, alamat)", "ID pemesanan dari voucher Traveloka", "KTP yang difoto miring diputar otomatis", "NIK yang meragukan tetap diisi dengan tanda cek manual"],
    "belum": ["Nama kelurahan dan kecamatan pada KTP buram masih bisa salah", "KTP yang tertimpa struk pembayaran masih bisa terbaca kacau", "NIK bertanda cek manual wajib dicocokkan dengan foto"]},

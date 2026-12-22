@@ -1,4 +1,5 @@
 // Fungsi murni: teks OCR -> data. Tidak menyentuh jaringan atau penyimpanan.
+import { distance, fixRegion } from './wilayah.js';
 const DIGIT = { O: '0', o: '0', D: '0', Q: '0', I: '1', l: '1', '|': '1', i: '1', L: '1', Z: '2', z: '2', A: '4', S: '5', s: '5', G: '6', b: '6', T: '7', B: '8', g: '9', q: '9' };
 
 export const toDigits = (s) => [...s].map((c) => DIGIT[c] ?? c).join('').replace(/\D/g, '');
@@ -50,16 +51,6 @@ const joinAddress = ({ jalan, rt, kel, kec, kota, prov }) => {
 // Nama provinsi dicocokkan tanpa spasi, karena OCR sering menempelkannya (JAWATIMUR).
 const PROVINCES = ['ACEH', 'SUMATERA UTARA', 'SUMATERA BARAT', 'RIAU', 'KEPULAUAN RIAU', 'JAMBI', 'SUMATERA SELATAN', 'KEPULAUAN BANGKA BELITUNG', 'BENGKULU', 'LAMPUNG', 'DKI JAKARTA', 'BANTEN', 'JAWA BARAT', 'JAWA TENGAH', 'DI YOGYAKARTA', 'DAERAH ISTIMEWA YOGYAKARTA', 'JAWA TIMUR', 'BALI', 'NUSA TENGGARA BARAT', 'NUSA TENGGARA TIMUR', 'KALIMANTAN BARAT', 'KALIMANTAN TENGAH', 'KALIMANTAN SELATAN', 'KALIMANTAN TIMUR', 'KALIMANTAN UTARA', 'SULAWESI UTARA', 'GORONTALO', 'SULAWESI TENGAH', 'SULAWESI BARAT', 'SULAWESI SELATAN', 'SULAWESI TENGGARA', 'MALUKU', 'MALUKU UTARA', 'PAPUA', 'PAPUA BARAT', 'PAPUA SELATAN', 'PAPUA TENGAH', 'PAPUA PEGUNUNGAN', 'PAPUA BARAT DAYA'];
 const squash = (s) => s.toUpperCase().replace(/[^A-Z]/g, '');
-// Jarak ubah antar kata (huruf ganti/hilang/tambah).
-const distance = (a, b) => {
-  let row = [...Array(b.length + 1).keys()];
-  for (let i = 1; i <= a.length; i++) {
-    const next = [i];
-    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] !== b[j - 1]));
-    row = next;
-  }
-  return row[b.length];
-};
 const CITY = /^\W*(KOTA|KAB[A-Z]{2,6}EN)/i;
 const cityName = (s) => spaceStreet(s.toUpperCase().replace(CITY, '').replace(/^\s*ADM(INISTRASI|\.)?/, '').replace(/[^A-Z .]/g, '').trim());
 const parseRegion = (text) => {
@@ -215,7 +206,7 @@ export const findIdPage = (pages) => ['ktp', 'paspor', 'sim'].map((t) => pages.f
 // Hanya 16 digit yang cocok dengan tanggal lahir (bila terbaca) yang diisikan.
 // Selain itu kosong: angka salah yang tampak meyakinkan lebih berbahaya daripada kolom kosong.
 // `alts` = bacaan tambahan dari gambar yang dikecilkan; alamat dipilih per bagian.
-function readKtp(page) {
+function readKtp(page, wilayah) {
   const reads = [page.text, ...(page.alts ?? [])].map(parseKtp);
   const [k] = reads;
   for (const f of ['jalan', 'rt', 'kel', 'kec', 'kota', 'prov']) k[f] = pick(reads.map((r) => r[f]));
@@ -228,6 +219,7 @@ function readKtp(page) {
   for (const [f, v] of [['kel', baris(page.kelBaris)], ['kec', baris(page.kecBaris)], ['kota', cityName(page.kotaBaris ?? '')]]) {
     if (v && (!k[f] || (bare(k[f]) === bare(v) && spaces(v) >= spaces(k[f])))) k[f] = v;
   }
+  Object.assign(k, fixRegion({ kel: k.kel, kec: k.kec, kota: k.kota, prov: k.prov }, wilayah));
   k.alamat = joinAddress(k);
   for (const f of ['nik', 'nama', 'jk']) k[f] ||= reads.find((r) => r[f])?.[f] ?? '';
   const second = reads.find((r) => r.nama2)?.nama2;
@@ -256,12 +248,12 @@ export const tidyName = (nama, namaTamu) => {
 };
 
 // pages: [{type, text, alts?, nikFoto?, namaBaris?, jalanBaris?}] -> satu baris data tamu
-export function buildRecord(fileName, pages) {
+export function buildRecord(fileName, pages, wilayah) {
   const all = (t) => pages.filter((p) => p.type === t).map((p) => p.text).join('\n');
   const folio = parseFolio(all('folio'));
   const voucher = parseVoucher(all('voucher'));
   const idPage = findIdPage(pages);
-  const id = !idPage ? {} : idPage.type === 'ktp' ? readKtp(idPage) : idPage.type === 'sim' ? parseSim(idPage.text) : parsePassport(idPage.text);
+  const id = !idPage ? {} : idPage.type === 'ktp' ? readKtp(idPage, wilayah) : idPage.type === 'sim' ? parseSim(idPage.text) : parsePassport(idPage.text);
   const namaTamu = folio.namaTamu || fileName.replace(/\.pdf$/i, '').replace(/^\d+[.\s]*/, '').trim();
   return {
     file: fileName,

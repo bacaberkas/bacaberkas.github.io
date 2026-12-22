@@ -6,6 +6,9 @@ import { xlsx } from './xlsx.js';
 import { read, nikCrop, rereadLines, useGpu } from './ocr.js';
 import { CLIENT_ID, API_KEY } from './config.js';
 
+// Daftar nama wilayah untuk mengoreksi salah baca; tanpa berkas ini program tetap jalan.
+const wilayah = fetch('vendor/wilayah.json').then((r) => r.json()).then((j) => j.data).catch(() => null);
+
 pdfjs.GlobalWorkerOptions.workerSrc = './vendor/pdf.worker.min.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -107,7 +110,7 @@ async function readPdf(name, bytes, { state, tick }, report) {
     tick();
   }
   await task.destroy();
-  return { ...buildRecord(name, pages), pages };
+  return { ...buildRecord(name, pages, await wilayah), pages };
 }
 
 const MAX_FILES = 100; // per sesi, supaya browser tidak berat
