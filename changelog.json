@@ -1,4 +1,7 @@
 [
+  {"versi": 31, "tanggal": "22 Des 2026", "judul": "Perbaikan bug dan perapian",
+   "berhasil": ["Peringatan NIK meragukan hilang setelah NIK diketik ulang", "File yang sama bisa dipilih lagi", "Sumber baru tidak bisa dipilih saat masih membaca", "Mesin baca dicoba muat ulang bila sempat gagal", "Gagal menyalin sekarang diberi tahu"],
+   "belum": ["Untuk membaca folder lain tanpa Lanjut, halaman masih harus dimuat ulang"]},
   {"versi": 30, "tanggal": "22 Des 2026", "judul": "Foto alamat dan filter tabel",
    "berhasil": ["Potongan foto alamat di atas kolom Alamat", "Tabel hasil bisa disaring: perlu dicek saja, atau tanpa identitas", "SIM yang judulnya tidak terbaca tetap dikenali"],
    "belum": ["Kecepatan baca belum berubah", "Jalan dan RT/RW pada foto buram masih bisa salah"]},

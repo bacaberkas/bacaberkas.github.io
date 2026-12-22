@@ -7,8 +7,9 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 const root = import.meta.dirname;
 
 createServer(async (req, res) => {
-  const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
   try {
+    // decodeURIComponent melempar pada alamat rusak, jadi harus di dalam try.
+    const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
     const body = await readFile(join(root, path === '/' ? 'index.html' : path));
     res.writeHead(200, { 'Content-Type': types[extname(path)] ?? (path === '/' ? types['.html'] : 'application/octet-stream'), 'Cache-Control': 'no-cache' });
     res.end(body);

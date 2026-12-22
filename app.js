@@ -1,15 +1,10 @@
 // Data tamu hanya hidup di variabel memori; tidak ada IndexedDB atau server.
 // Satu-satunya yang diingat browser: nomor update terakhir yang sudah dibaca.
-import * as pdfjs from './vendor/pdf.min.mjs';
-import { pageType, ktpScore, buildRecord, findIdPage, warnings, status, reviewGroup } from './parser.js';
+import { findIdPage, warnings, status, reviewGroup } from './parser.js';
+import { readPdf, release } from './reader.js';
+import { folderId, listFolder, login, canOpenPublic, canLogin } from './drive.js';
 import { xlsx } from './xlsx.js';
-import { read, nikCrop, addressCrop, rereadLines, useGpu } from './ocr.js';
-import { CLIENT_ID, API_KEY } from './config.js';
-
-// Daftar nama wilayah untuk mengoreksi salah baca; tanpa berkas ini program tetap jalan.
-const wilayah = fetch('vendor/wilayah.json').then((r) => r.json()).then((j) => j.data).catch(() => null);
-
-pdfjs.GlobalWorkerOptions.workerSrc = './vendor/pdf.worker.min.mjs';
+import { useGpu } from './ocr.js';
 
 const $ = (id) => document.getElementById(id);
 const FIELDS = [['nik', 'NIK / No. Paspor / No. SIM'], ['nama', 'Nama'], ['alamat', 'Alamat'], ['idPesan', 'ID Pemesanan']];
@@ -47,84 +42,27 @@ function stopLoading() {
   $('loading').hidden = true;
 }
 
-// Latar KTP berwarna terang di salah satu kanal; teks hitam gelap di semua kanal.
-function dropBackground(g, c) {
-  const img = g.getImageData(0, 0, c.width, c.height), p = img.data;
-  for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = Math.max(p[i], p[i + 1], p[i + 2]);
-  g.putImageData(img, 0, 0);
-}
-
-function rotate(source, turn) {
-  const c = document.createElement('canvas');
-  c.width = source.height; c.height = source.width;
-  const g = c.getContext('2d');
-  g.translate(c.width / 2, c.height / 2);
-  g.rotate(turn * Math.PI / 2);
-  g.drawImage(source, -source.width / 2, -source.height / 2);
-  return c;
-}
-
-let stop = false;
-async function readPdf(name, bytes, { state, tick }, report) {
-  const task = pdfjs.getDocument({ data: bytes, isEvalSupported: false });
-  const pdf = await task.promise;
-  const pages = [];
-  state.pages = pdf.numPages;
-  for (let n = 1; n <= pdf.numPages; n++) {
-    if (stop) { await task.destroy(); throw new Error('dihentikan'); }
-    report(`halaman ${n}/${pdf.numPages}`);
-    tick();
-    const page = await pdf.getPage(n);
-    const base = page.getViewport({ scale: 1 });
-    const viewport = page.getViewport({ scale: 1600 / Math.max(base.width, base.height) });
-    let canvas = document.createElement('canvas');
-    canvas.width = viewport.width; canvas.height = viewport.height;
-    await page.render({ canvasContext: canvas.getContext('2d'), viewport, intent: 'print' }).promise;
-    let { text, boxes } = await read(canvas);
-    // Sebagian besar kotak teks berdiri tegak: foto miring, coba putar dua arah.
-    if (boxes.filter((b) => b.y2 - b.y > (b.x2 - b.x) * 1.5).length > boxes.length / 2) {
-      for (const turn of [1, -1]) {
-        const turned = rotate(canvas, turn);
-        const next = await read(turned);
-        if (ktpScore(next.text) > ktpScore(text)) { canvas = turned; ({ text, boxes } = next); break; }
-      }
-    }
-    const type = pageType(text);
-    let extra = {};
-    if (type === 'ktp') {
-      const alts = [];
-      for (const [scale, filter] of [[0.6, 'none'], [1, 'colour'], [1, 'blur(1px)']]) {
-        const small = document.createElement('canvas');
-        small.width = canvas.width * scale; small.height = canvas.height * scale;
-        const g = small.getContext('2d');
-        g.filter = filter === 'colour' ? 'none' : filter;
-        g.drawImage(canvas, 0, 0, small.width, small.height);
-        if (filter === 'colour') dropBackground(g, small);
-        alts.push((await read(small)).text);
-      }
-      extra = { nikFoto: nikCrop(canvas, boxes), alamatFoto: addressCrop(canvas, boxes), alts, ...await rereadLines(canvas, boxes) };
-    }
-    const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.9));
-    pages.push({ type, text, ...extra, url: URL.createObjectURL(blob) });
-    state.page = n;
-    tick();
-  }
-  await task.destroy();
-  return { ...buildRecord(name, pages, await wilayah), pages };
-}
-
 const MAX_FILES = 100; // per sesi, supaya browser tidak berat
 
 // sources: [{name, load: () => Promise<ArrayBuffer>}]
-let all = [], first = 1, taken = 0, failed = [];
-async function process(sources, from = Math.max(1, Math.floor(+$('from').value) || 1)) {
+let all = [], first = 1, taken = 0, failed = [], stop = false;
+
+// Selama membaca, sumber baru tidak bisa dipilih.
+function setBusy(value) {
+  busy = value;
+  $('files').disabled = $('from').disabled = value;
+  $('open').disabled = value || !canOpenPublic;
+  $('drive').disabled = value || !canLogin;
+}
+
+async function readBatch(sources, from = Math.max(1, Math.floor(+$('from').value) || 1)) {
   if (busy || !sources.length) return;
   const batch = sources.slice(from - 1, from - 1 + MAX_FILES);
   if (!batch.length) { $('error').textContent = `Hanya ada ${sources.length} file, tidak bisa mulai dari file ke-${from}.`; return; }
-  busy = true;
+  setBusy(true);
   stop = false;
   $('stop').disabled = false;
-  records.forEach((r) => r.pages.forEach((p) => URL.revokeObjectURL(p.url)));
+  records.forEach((r) => release(r.pages));
   records = []; failed = []; current = 0;
   all = sources; first = from; taken = batch.length;
   view('start');
@@ -137,7 +75,12 @@ async function process(sources, from = Math.max(1, Math.floor(+$('from').value) 
     const report = (t) => { $('step').textContent = `Membaca file ke-${from + i} (${i + 1} dari ${batch.length}), ${t}`; };
     report('mengambil file');
     try {
-      records.push(await readPdf(s.name, await s.load(), loading, report));
+      records.push(await readPdf(s.name, await s.load(), (n, total) => {
+        if (stop) throw new Error('dihentikan');
+        Object.assign(loading.state, { page: n - 1, pages: total });
+        report(`halaman ${n}/${total}`);
+        loading.tick();
+      }));
       if (records.length === 1) show(0);
       else updateHeader();
     } catch (e) {
@@ -145,7 +88,7 @@ async function process(sources, from = Math.max(1, Math.floor(+$('from').value) 
     }
     if (stop) { taken = records.length + failed.length; break; }
   }
-  busy = false;
+  setBusy(false);
   stopLoading();
   updateHeader();
   showSummary();
@@ -165,7 +108,7 @@ function showSummary() {
 $('stop').onclick = () => { stop = true; $('stop').disabled = true; $('step').textContent = 'Menghentikan…'; };
 $('more').onclick = () => {
   if (records.length && !confirm('Sudah Download Excel? Hasil sesi ini akan dihapus dari layar.')) return;
-  process(all, first + taken);
+  readBatch(all, first + taken);
 };
 
 function view(name) {
@@ -214,8 +157,13 @@ function show(i) {
     const input = document.createElement(key === 'alamat' ? 'textarea' : 'input');
     if (key === 'alamat') input.rows = 4;
     Object.assign(input, { id: key, value: r[key], autocomplete: 'off', spellcheck: false });
-    input.oninput = () => { r[key] = input.value.trim(); r.checked = false; showWarnings(); updateHeader(); };
-    const copy = Object.assign(document.createElement('button'), { textContent: 'Copy', onclick: () => navigator.clipboard.writeText(input.value) });
+    input.oninput = () => {
+      r[key] = input.value.trim(); r.checked = false;
+      // NIK yang sudah diketik ulang tidak lagi dianggap meragukan.
+      if (key === 'nik') r.nikRagu = false;
+      showWarnings(); updateHeader();
+    };
+    const copy = Object.assign(document.createElement('button'), { textContent: 'Copy', onclick: async () => { copy.textContent = await toClipboard(input.value) ? 'Tersalin' : 'Gagal'; } });
     box.append(l);
     if (key === 'nik' && r.nikFoto) box.append(Object.assign(document.createElement('img'), { src: r.nikFoto, alt: 'Potongan foto NIK', className: 'nik-foto' }));
     if (key === 'alamat' && r.alamatFoto) box.append(Object.assign(document.createElement('img'), { src: r.alamatFoto, alt: 'Potongan foto alamat', className: 'nik-foto' }));
@@ -228,6 +176,9 @@ function show(i) {
   showWarnings();
   updateHeader();
 }
+
+// Browser bisa menolak menyalin (mis. tab tidak aktif); laporkan hasilnya.
+const toClipboard = (text) => navigator.clipboard.writeText(text).then(() => true, () => false);
 
 const HEAD = ['No Bill', 'Nama Tamu', 'NIK / No Paspor', 'Nama', 'ID Pemesanan', 'OTA', 'Alamat', 'Status'];
 const rows = () => records.map((r) => [r.bill, r.namaTamu, r.nik, r.nama, r.idPesan, r.ota, r.alamat, status(r)]);
@@ -279,8 +230,8 @@ $('copyAll').onclick = async () => {
   if (!confirmUnchecked()) return;
   // Awalan ' menjaga NIK tetap teks saat di-paste ke Excel/Sheets.
   const clean = (v) => String(v).replace(/[\t\r\n]+/g, ' ').replace(/^(?=[=+\-@])/, "'").replace(/^(?=\d{12,}$)/, "'");
-  await navigator.clipboard.writeText([HEAD, ...rows()].map((r) => r.map(clean).join('\t')).join('\n'));
-  $('copied').textContent = 'Tersalin.';
+  const ok = await toClipboard([HEAD, ...rows()].map((r) => r.map(clean).join('\t')).join('\n'));
+  $('copied').textContent = ok ? 'Tersalin.' : 'Gagal menyalin. Coba lagi.';
 };
 $('download').onclick = () => {
   if (!confirmUnchecked()) return;
@@ -289,61 +240,30 @@ $('download').onclick = () => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
-$('files').onchange = (e) => process([...e.target.files].sort((a, b) => a.name.localeCompare(b.name)).map((f) => ({ name: f.name, load: () => f.arrayBuffer() })));
-
-// Google Drive, hanya baca. Folder publik cukup API key; folder tertutup pakai token (di memori saja).
-let token = '';
-async function drive(path) {
-  const url = `https://www.googleapis.com/drive/v3/${path}${token ? '' : `&key=${API_KEY}`}`;
-  const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: 'no-store' });
-  if (!res.ok) throw new Error(`Google Drive menolak (${res.status})`);
-  return res;
-}
-
-async function readFolder(id) {
-  const files = [];
-  let pageToken = '';
-  do {
-    const q = new URLSearchParams({ q: `'${id}' in parents and mimeType='application/pdf' and trashed=false`, fields: 'nextPageToken,files(id,name)', orderBy: 'name', pageSize: '200', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true', pageToken });
-    const json = await (await drive(`files?${q}`)).json();
-    files.push(...json.files);
-    pageToken = json.nextPageToken ?? '';
-  } while (pageToken);
-  if (!files.length) throw new Error(token ? 'Tidak ada PDF di folder itu.' : 'Tidak ada PDF, atau folder tidak publik. Coba login Google.');
-  await process(files.map((f) => ({ name: f.name, load: async () => (await drive(`files/${f.id}?alt=media&supportsAllDrives=true`)).arrayBuffer() })));
-}
-
-$('drive').disabled = !CLIENT_ID;
-if (!CLIENT_ID) $('error').textContent = 'Login Google belum diatur (lihat README). Sementara pakai pilihan file.';
-const folderId = () => {
-  const id = $('folder').value.match(/folders\/([\w-]+)/)?.[1];
-  $('error').textContent = id ? '' : 'Link folder tidak dikenali.';
-  return id;
+$('files').onchange = (e) => {
+  const picked = [...e.target.files].sort((a, b) => a.name.localeCompare(b.name));
+  e.target.value = ''; // supaya file yang sama bisa dipilih lagi
+  readBatch(picked.map((f) => ({ name: f.name, load: () => f.arrayBuffer() })));
 };
-$('open').disabled = !API_KEY;
-$('open').onclick = async () => {
-  const id = folderId();
+
+async function openFolder(getToken) {
+  const id = folderId($('folder').value);
+  $('error').textContent = id ? '' : 'Link folder tidak dikenali.';
   if (!id) return;
-  token = '';
-  $('open').disabled = true;
-  try { await readFolder(id); } catch (e) { $('error').textContent = e.message; }
+  try {
+    await readBatch(await listFolder(id, await getToken()));
+  } catch (e) {
+    $('error').textContent = e.message;
+  }
+}
+$('open').onclick = async () => {
+  $('open').disabled = true; // cegah klik ganda saat daftar file diambil
+  await openFolder(() => '');
   $('open').disabled = false;
 };
-$('drive').onclick = () => {
-  const id = folderId();
-  if (!id) return;
-  if (!window.google) { $('error').textContent = 'Login Google belum termuat. Cek internet lalu coba lagi.'; return; }
-  google.accounts.oauth2.initTokenClient({
-    client_id: CLIENT_ID,
-    scope: 'https://www.googleapis.com/auth/drive.readonly',
-    callback: async (r) => {
-      if (!r.access_token) { $('error').textContent = 'Login dibatalkan.'; return; }
-      token = r.access_token;
-      try { await readFolder(id); } catch (e) { $('error').textContent = e.message; }
-    },
-    error_callback: (e) => { $('error').textContent = `Login Google gagal (${e.type}). Coba klik lagi.`; },
-  }).requestAccessToken();
-};
+$('drive').onclick = () => openFolder(login);
+setBusy(false);
+if (!canLogin) $('error').textContent = 'Login Google belum diatur (lihat README). Sementara pakai pilihan file.';
 
 window.addEventListener('beforeunload', (e) => { if (records.length) e.preventDefault(); });
 

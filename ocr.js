@@ -18,7 +18,13 @@ const create = (backend) => PaddleOCR.create({
   worker: { createWorker },
   ortOptions: { backend, wasmPaths: url('ort/'), numThreads: 1 },
 });
-const getEngine = () => (engine ??= useGpu ? create('webgpu').catch(() => create('wasm')) : create('wasm'));
+function getEngine() {
+  if (!engine) {
+    engine = useGpu ? create('webgpu').catch(() => create('wasm')) : create('wasm');
+    engine.catch(() => { engine = undefined; }); // gagal memuat: coba lagi di file berikutnya
+  }
+  return engine;
+}
 
 // Potongan teks digabung menjadi baris: yang tingginya sejajar, diurutkan kiri ke kanan.
 export function toLines(items) {

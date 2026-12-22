@@ -1,0 +1,95 @@
+// Satu PDF -> satu baris data tamu: render tiap halaman, OCR, lalu uraikan. Semua di memori.
+import * as pdfjs from './vendor/pdf.min.mjs';
+import { pageType, ktpScore, buildRecord } from './parser.js';
+import { read, nikCrop, addressCrop, rereadLines } from './ocr.js';
+
+pdfjs.GlobalWorkerOptions.workerSrc = './vendor/pdf.worker.min.mjs';
+
+// Daftar nama wilayah untuk mengoreksi salah baca; tanpa berkas ini program tetap jalan.
+const wilayah = fetch('vendor/wilayah.json').then((r) => r.json()).then((j) => j.data).catch(() => null);
+
+const PAGE_SIZE = 1600; // sisi terpanjang halaman, piksel
+
+function newCanvas(width, height) {
+  const c = document.createElement('canvas');
+  c.width = width; c.height = height;
+  return c;
+}
+
+async function render(page) {
+  const base = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({ scale: PAGE_SIZE / Math.max(base.width, base.height) });
+  const canvas = newCanvas(viewport.width, viewport.height);
+  // intent 'print' membuat render tetap jalan saat tab tidak sedang dilihat.
+  await page.render({ canvasContext: canvas.getContext('2d'), viewport, intent: 'print' }).promise;
+  return canvas;
+}
+
+function rotate(source, turn) {
+  const c = newCanvas(source.height, source.width);
+  const g = c.getContext('2d');
+  g.translate(c.width / 2, c.height / 2);
+  g.rotate(turn * Math.PI / 2);
+  g.drawImage(source, -source.width / 2, -source.height / 2);
+  return c;
+}
+
+// Sebagian besar kotak teks berdiri tegak: foto miring, coba putar dua arah.
+async function readUpright(canvas) {
+  const found = await read(canvas);
+  const tall = found.boxes.filter((b) => b.y2 - b.y > (b.x2 - b.x) * 1.5).length;
+  if (tall > found.boxes.length / 2) {
+    for (const turn of [1, -1]) {
+      const turned = rotate(canvas, turn);
+      const next = await read(turned);
+      if (ktpScore(next.text) > ktpScore(found.text)) return { canvas: turned, ...next };
+    }
+  }
+  return { canvas, ...found };
+}
+
+// Latar KTP berwarna terang di salah satu kanal; teks hitam gelap di semua kanal.
+function dropBackground(g, c) {
+  const img = g.getImageData(0, 0, c.width, c.height), p = img.data;
+  for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = Math.max(p[i], p[i + 1], p[i + 2]);
+  g.putImageData(img, 0, 0);
+}
+
+// KTP dibaca ulang dengan beberapa olahan gambar, plus potongan foto untuk dicocokkan mata.
+async function readKtpExtras(canvas, boxes) {
+  const alts = [];
+  for (const [scale, filter, colourDrop] of [[0.6, 'none'], [1, 'none', true], [1, 'blur(1px)']]) {
+    const c = newCanvas(canvas.width * scale, canvas.height * scale);
+    const g = c.getContext('2d');
+    g.filter = filter;
+    g.drawImage(canvas, 0, 0, c.width, c.height);
+    if (colourDrop) dropBackground(g, c);
+    alts.push((await read(c)).text);
+  }
+  return { alts, nikFoto: nikCrop(canvas, boxes), alamatFoto: addressCrop(canvas, boxes), ...await rereadLines(canvas, boxes) };
+}
+
+// onPage(nomor, jumlah) dipanggil sebelum tiap halaman; lempar error di situ untuk berhenti.
+export async function readPdf(name, bytes, onPage) {
+  const task = pdfjs.getDocument({ data: bytes, isEvalSupported: false });
+  const pages = [];
+  try {
+    const pdf = await task.promise;
+    for (let n = 1; n <= pdf.numPages; n++) {
+      onPage(n, pdf.numPages);
+      const { canvas, text, boxes } = await readUpright(await render(await pdf.getPage(n)));
+      const type = pageType(text);
+      const extra = type === 'ktp' ? await readKtpExtras(canvas, boxes) : {};
+      const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.9));
+      pages.push({ type, text, ...extra, url: URL.createObjectURL(blob) });
+    }
+    return { ...buildRecord(name, pages, await wilayah), pages };
+  } catch (e) {
+    release(pages);
+    throw e;
+  } finally {
+    await task.destroy();
+  }
+}
+
+export const release = (pages) => pages.forEach((p) => URL.revokeObjectURL(p.url));

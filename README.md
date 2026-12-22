@@ -1,6 +1,6 @@
 # Cek Data Tamu
 
-Membaca PDF berkas tamu (folio, voucher, KTP/paspor) di browser dengan PaddleOCR. Kiri dokumen, kanan data,
+Membaca PDF berkas tamu (folio, voucher, KTP/paspor/SIM) di browser dengan PaddleOCR. Kiri dokumen, kanan data,
 lalu Download Excel atau Copy semua. Tidak ada database; data hilang saat tab ditutup.
 
 ## Coba di laptop (tanpa Google)
@@ -41,4 +41,15 @@ Nama wilayah: `vendor/wilayah.json`, diolah dari github.com/cahyadsn/wilayah (MI
 
 ## Tes
 
-    node --test
+    npm test
+
+## Susunan kode
+
+| Berkas | Isi |
+|---|---|
+| `app.js` | Tampilan dan tombol |
+| `reader.js` | PDF menjadi satu baris data |
+| `ocr.js` | PaddleOCR dan potongan foto |
+| `parser.js`, `wilayah.js` | Teks menjadi data (fungsi murni, dites) |
+| `drive.js` | Google Drive |
+| `xlsx.js` | Penulis Excel |

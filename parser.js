@@ -204,9 +204,8 @@ export function parseSim(text) {
 // KTP diutamakan, lalu paspor, lalu SIM.
 export const findIdPage = (pages) => ['ktp', 'paspor', 'sim'].map((t) => pages.find((p) => p.type === t)).find(Boolean);
 
-// Hanya 16 digit yang cocok dengan tanggal lahir (bila terbaca) yang diisikan.
-// Selain itu kosong: angka salah yang tampak meyakinkan lebih berbahaya daripada kolom kosong.
-// `alts` = bacaan tambahan dari gambar yang dikecilkan; alamat dipilih per bagian.
+// Gabungkan beberapa bacaan satu KTP (`alts` = olahan gambar lain); alamat dipilih per bagian.
+// NIK yang cocok dengan tanggal lahir diutamakan; bila tidak ada, diisi tetapi ditandai `ragu`.
 function readKtp(page, wilayah) {
   const reads = [page.text, ...(page.alts ?? [])].map(parseKtp);
   const [k] = reads;
@@ -229,10 +228,8 @@ function readKtp(page, wilayah) {
   const dates = [...new Set(reads.map((r) => r.tglLahir).filter(Boolean))];
   const niks = [...new Set([k.nik, ...reads.map((r) => r.nik), toDigits(baris(page.nikBaris))].filter((n) => /^\d{16}$/.test(n)))];
   k.tglLahir = dates[0] ?? '';
-  // Tidak ada yang cocok: tetap diisi bacaan pertama, peringatan menyuruh cek manual.
   let nik = niks[0] ?? '';
-  let ragu = Boolean(nik);
-  if (!dates.length) ragu = false;
+  let ragu = Boolean(nik) && dates.length > 0;
   for (const n of niks) {
     const d = dates.find((x) => !checkNik(n, x, k.jk).length);
     if (d) { nik = n; k.tglLahir = d; ragu = false; break; }
@@ -240,7 +237,6 @@ function readKtp(page, wilayah) {
   return { ...k, nik, ragu };
 }
 
-// Ejaan dari folio dipakai hanya bila huruf yang sama memang terbaca di dokumen.
 // Ejaan dari folio dipakai hanya bila isinya sama (beda paling banyak 2 huruf), bukan versi singkatnya.
 const letters = (s) => s.toUpperCase().replace(/[^A-Z]/g, '');
 export const tidyName = (nama, namaTamu) => {
@@ -283,9 +279,7 @@ export function warnings(r) {
     if (!r.nik) out.push('NIK tidak terbaca, ketik dari foto');
     else out.push(...checkNik(r.nik, r.tglLahir, r.jk));
     if (r.nik && r.nikRagu) out.push('NIK meragukan: cek manual dengan foto');
-    if (r.nik && !r.checked) {
-      out.push('Cocokkan NIK angka per angka dengan foto');
-    }
+    if (r.nik && !r.checked) out.push('Cocokkan NIK angka per angka dengan foto');
   }
   if (r.jenis === 'paspor' || r.jenis === 'sim') out.push(...r.mrzWarn);
   if (r.nama && r.namaTamu && !sameName(r.nama, r.namaTamu)) out.push(`Nama di dokumen beda dengan tamu "${r.namaTamu}"`);
