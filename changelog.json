@@ -1,4 +1,7 @@
 [
+  {"versi": 41, "tanggal": "23 Des 2026", "judul": "Pilih jumlah file yang dibaca",
+   "berhasil": ["Bisa memilih membaca 10, 20, 50, atau 100 file sekali jalan"],
+   "belum": []},
   {"versi": 40, "tanggal": "23 Des 2026", "judul": "Mode gelap dan tampilan dirapikan",
    "berhasil": ["Mode gelap mengikuti perangkat, bisa diganti lewat tombol di atas", "Halaman awal, halaman cek, dan tabel hasil dirapikan", "Baris yang perlu dicek diberi warna di tabel hasil"],
    "belum": []},

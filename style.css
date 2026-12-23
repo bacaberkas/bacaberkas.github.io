@@ -40,7 +40,7 @@ button[aria-current="true"] { border-color:var(--accent); color:var(--accent); f
 .card h2 { font-size:15px; margin:0; }
 .card label { display:grid; gap:4px; }
 .card .or { border-top:1px solid var(--line); margin-top:6px; padding-top:14px; }
-#from { max-width:8em; }
+#from, #count { max-width:8em; }
 input[type="file"]::file-selector-button { font:inherit; color:inherit; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:4px 10px; margin-right:10px; cursor:pointer; }
 #error { color:var(--bad); }
 #error:empty { display:none; }

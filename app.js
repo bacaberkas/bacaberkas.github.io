@@ -42,7 +42,6 @@ function stopLoading() {
   $('loading').hidden = true;
 }
 
-const MAX_FILES = 100; // per sesi, supaya browser tidak berat
 const MAX_REFUSED = 3;
 
 // sources: [{name, load: () => Promise<ArrayBuffer>}]
@@ -51,7 +50,7 @@ let all = [], first = 1, taken = 0, failed = [], stop = false;
 // Selama membaca, sumber baru tidak bisa dipilih.
 function setBusy(value) {
   busy = value;
-  $('files').disabled = $('from').disabled = value;
+  $('files').disabled = $('from').disabled = $('count').disabled = value;
   if (value) $('reset').hidden = true;
   $('open').disabled = value || !canOpenPublic;
   $('drive').disabled = value || !canLogin;
@@ -59,7 +58,7 @@ function setBusy(value) {
 
 async function readBatch(sources, from = Math.max(1, Math.floor(+$('from').value) || 1)) {
   if (busy || !sources.length) return;
-  const batch = sources.slice(from - 1, from - 1 + MAX_FILES);
+  const batch = sources.slice(from - 1, from - 1 + +$('count').value);
   if (!batch.length) { $('error').textContent = `Hanya ada ${sources.length} file, tidak bisa mulai dari file ke-${from}.`; return; }
   setBusy(true);
   stop = false;
@@ -116,7 +115,7 @@ function showSummary(blocked) {
     failed.length && `${failed.length} gagal: ${failed.join(', ')}.`,
   ].filter(Boolean).join(' ');
   $('more').hidden = next > all.length;
-  $('more').textContent = `Lanjut file ${next}–${Math.min(next + MAX_FILES - 1, all.length)}`;
+  $('more').textContent = `Lanjut file ${next}–${Math.min(next + +$('count').value - 1, all.length)}`;
   $('summary').hidden = false;
 }
 $('stop').onclick = () => { stop = true; $('stop').disabled = true; $('step').textContent = 'Menghentikan…'; };

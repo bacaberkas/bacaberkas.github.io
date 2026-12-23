@@ -51,9 +51,20 @@
 
 <main id="start">
   <p>Data hanya ada selama tab ini terbuka. Tidak ada yang disimpan.</p>
-  <p>Maksimal 100 PDF per sesi (urut nama). Setelah selesai, Download Excel lalu lanjut ke 100 berikutnya.</p>
+  <p>Maksimal 100 PDF per sesi (urut nama). Setelah selesai, Download Excel lalu lanjut ke file berikutnya.</p>
   <section class="card">
-    <h2>Dari Google Drive</h2>
+    <label>Jumlah file yang dibaca
+      <select id="count">
+        <option>10</option>
+        <option>20</option>
+        <option>50</option>
+        <option selected>100</option>
+      </select>
+    </label>
+    <label>Mulai dari file ke- (untuk melanjutkan)
+      <input id="from" type="number" min="1" value="1">
+    </label>
+    <h2 class="or">Dari Google Drive</h2>
     <label>Link folder
       <input id="folder" type="url" placeholder="https://drive.google.com/drive/folders/...">
     </label>
@@ -62,9 +73,6 @@
     <h2 class="or">Atau dari komputer</h2>
     <label>Pilih file PDF
       <input id="files" type="file" accept="application/pdf" multiple>
-    </label>
-    <label class="or">Mulai dari file ke- (untuk melanjutkan)
-      <input id="from" type="number" min="1" value="1">
     </label>
   </section>
   <p id="error" role="alert"></p>
