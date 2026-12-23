@@ -1,4 +1,7 @@
 [
+  {"versi": 38, "tanggal": "23 Des 2026", "judul": "Subfolder Drive ikut dibaca",
+   "berhasil": ["PDF di semua subfolder ikut terbaca, dengan nama folder asal di judul tamu"],
+   "belum": ["Nama folder asal belum masuk ke file Excel", "Pintasan folder Drive belum diikuti"]},
   {"versi": 37, "tanggal": "23 Des 2026", "judul": "Pembacaan KTP dan SIM lebih teliti",
    "berhasil": ["KTP yang bersebelahan dengan struk dibaca dari potongan kartunya saja", "RT/RW dan tanggal lahir dibaca ulang dari barisnya", "Garis miring RT/RW pada SIM tidak lagi hilang", "Satu angka NIK yang rusak pada bagian tanggal diisi dari tanggal lahir dan ditandai cek manual"],
    "belum": ["Nama jalan dan nama pada KTP buram masih bisa salah"]},

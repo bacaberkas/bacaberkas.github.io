@@ -13,18 +13,35 @@ async function request(path, token) {
 
 export const folderId = (link) => link.match(/folders\/([\w-]+)/)?.[1];
 
-// Daftar PDF di folder sebagai [{name, load}]. Token kosong = tanpa login.
-export async function listFolder(id, token = '') {
-  const files = [];
+const FOLDER = 'application/vnd.google-apps.folder';
+
+// Isi langsung satu folder: PDF dan subfolder.
+async function children(id, token) {
+  const items = [];
   let pageToken = '';
   do {
-    const q = new URLSearchParams({ q: `'${id}' in parents and mimeType='application/pdf' and trashed=false`, fields: 'nextPageToken,files(id,name)', orderBy: 'name', pageSize: '200', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true', pageToken });
+    const q = new URLSearchParams({ q: `'${id}' in parents and (mimeType='application/pdf' or mimeType='${FOLDER}') and trashed=false`, fields: 'nextPageToken,files(id,name,mimeType)', orderBy: 'name', pageSize: '200', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true', pageToken });
     const json = await (await request(`files?${q}`, token)).json();
-    files.push(...json.files);
+    items.push(...json.files);
     pageToken = json.nextPageToken ?? '';
   } while (pageToken);
-  if (!files.length) throw new Error(token ? 'Tidak ada PDF di folder itu.' : 'Tidak ada PDF, atau folder tidak publik. Coba login Google.');
-  return files.map((f) => ({ name: f.name, remote: true, load: async () => (await request(`files/${f.id}?alt=media&supportsAllDrives=true`, token)).arrayBuffer() }));
+  return items;
+}
+
+// PDF di folder dan semua subfoldernya.
+async function walk(id, token, folder = '') {
+  const items = await children(id, token);
+  const files = items.filter((f) => f.mimeType !== FOLDER).map((f) => ({ ...f, folder }));
+  const subs = items.filter((f) => f.mimeType === FOLDER).sort((a, b) => a.name.localeCompare(b.name));
+  for (const s of subs) files.push(...await walk(s.id, token, folder ? `${folder}/${s.name}` : s.name));
+  return files;
+}
+
+// Daftar PDF sebagai [{name, folder, load}]. Token kosong = tanpa login.
+export async function listFolder(id, token = '') {
+  const files = await walk(id, token);
+  if (!files.length) throw new Error(token ? 'Tidak ada PDF di folder itu maupun subfoldernya.' : 'Tidak ada PDF, atau folder tidak publik. Coba login Google.');
+  return files.map((f) => ({ name: f.name, folder: f.folder, remote: true, load: async () => (await request(`files/${f.id}?alt=media&supportsAllDrives=true`, token)).arrayBuffer() }));
 }
 
 export function login() {

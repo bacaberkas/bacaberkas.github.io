@@ -80,16 +80,17 @@ async function readBatch(sources, from = Math.max(1, Math.floor(+$('from').value
     try {
       const bytes = await s.load().catch((e) => { if (s.remote) refused++; throw e; });
       refused = 0;
-      records.push(await readPdf(s.name, bytes, (n, total) => {
+      const record = await readPdf(s.name, bytes, (n, total) => {
         if (stop) throw new Error('dihentikan');
         Object.assign(loading.state, { page: n - 1, pages: total });
         report(`halaman ${n}/${total}`);
         loading.tick();
-      }));
+      });
+      records.push({ ...record, folder: s.folder });
       if (records.length === 1) show(0);
       else updateHeader();
     } catch (e) {
-      if (!stop) { console.error(e); failed.push(s.name); }
+      if (!stop) { console.error(e); failed.push(s.folder ? `${s.folder}/${s.name}` : s.name); }
     }
     if (refused === MAX_REFUSED) {
       // Yang baru ditolak tidak dihitung, supaya tombol Lanjut mengulanginya.
@@ -133,7 +134,7 @@ function updateHeader() {
   $('progress').textContent = records.length ? `${done}/${records.length} dicek` : '';
   const r = records[current];
   if (r) {
-    $('title').textContent = `${r.bill} ${r.namaTamu} (${current + 1}/${records.length})`;
+    $('title').textContent = `${r.bill} ${r.namaTamu} (${current + 1}/${records.length})${r.folder ? ` · folder ${r.folder}` : ''}`;
     $('next').disabled = current >= records.length - 1;
   }
   $('showResults').hidden = !records.length;
