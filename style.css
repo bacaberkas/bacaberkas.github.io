@@ -4,7 +4,7 @@
 [hidden] { display: none !important; }
 body { margin:0; font:15px/1.45 system-ui,sans-serif; background:var(--bg); color:var(--text); height:100vh; display:flex; flex-direction:column; }
 header { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
-h1 { font-size:17px; margin:0 auto 0 0; }
+h1 { font-size:20px; margin:0 auto 0 0; }
 #progress { color:var(--muted); font-variant-numeric:tabular-nums; }
 button, input, textarea, select { font:inherit; color:inherit; border:1px solid var(--line); border-radius:8px; background:var(--panel); }
 button, select { padding:7px 12px; }
