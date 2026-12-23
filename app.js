@@ -5,6 +5,7 @@ import { readPdf, release } from './reader.js';
 import { folderId, listFolder, login, canOpenPublic, canLogin } from './drive.js';
 import { xlsx } from './xlsx.js';
 import { useGpu } from './ocr.js';
+import { track } from './stats.js';
 
 const $ = (id) => document.getElementById(id);
 const FIELDS = [['nik', 'NIK / No. Paspor / No. SIM'], ['nama', 'Nama'], ['alamat', 'Alamat'], ['idPesan', 'ID Pemesanan']];
@@ -70,6 +71,7 @@ async function readBatch(sources, from = Math.max(1, Math.floor(+$('from').value
   $('error').textContent = '';
   $('summary').hidden = true;
   const loading = startLoading(batch.length);
+  const started = performance.now();
   let refused = 0, blocked = false; // unduhan Drive yang gagal berturut-turut
   for (const [i, s] of batch.entries()) {
     Object.assign(loading.state, { file: i, page: 0 });
@@ -104,6 +106,7 @@ async function readBatch(sources, from = Math.max(1, Math.floor(+$('from').value
   stopLoading();
   updateHeader();
   showSummary(blocked);
+  track('selesai_baca', { diminta: +$('count').value, berhasil: records.length, gagal: failed.length, detik: Math.round((performance.now() - started) / 1000) });
 }
 
 function showSummary(blocked) {
@@ -275,6 +278,7 @@ $('reset').onclick = () => {
 $('files').onchange = (e) => {
   const picked = [...e.target.files].sort((a, b) => a.name.localeCompare(b.name));
   e.target.value = ''; // supaya file yang sama bisa dipilih lagi
+  track('pilih_file');
   readBatch(picked.map((f) => ({ name: f.name, load: () => f.arrayBuffer() })));
 };
 

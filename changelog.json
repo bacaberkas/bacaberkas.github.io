@@ -1,4 +1,7 @@
 [
+  {"versi": 42, "tanggal": "23 Des 2026", "judul": "Statistik pemakaian",
+   "berhasil": ["Tombol yang ditekan, jumlah file, dan lama membaca dihitung lewat Umami, tanpa data tamu"],
+   "belum": []},
   {"versi": 41, "tanggal": "23 Des 2026", "judul": "Pilih jumlah file yang dibaca",
    "berhasil": ["Bisa memilih membaca 10, 20, 50, atau 100 file sekali jalan"],
    "belum": []},
