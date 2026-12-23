@@ -1,4 +1,7 @@
 [
+  {"versi": 39, "tanggal": "23 Des 2026", "judul": "Potongan foto nama dan awalan JL",
+   "berhasil": ["Potongan foto nama tampil di atas kolom Nama", "Awalan JL yang terbaca salah diperbaiki", "Potongan alamat tidak lagi memotong baris jalan"],
+   "belum": ["Garis miring pada nomor rumah masih bisa salah terbaca"]},
   {"versi": 38, "tanggal": "23 Des 2026", "judul": "Subfolder Drive ikut dibaca",
    "berhasil": ["PDF di semua subfolder ikut terbaca, dengan nama folder asal di judul tamu"],
    "belum": ["Nama folder asal belum masuk ke file Excel", "Pintasan folder Drive belum diikuti"]},

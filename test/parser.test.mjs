@@ -204,3 +204,10 @@ test('kartu KTP kecil di halaman dipotong, kartu penuh tidak', () => {
   assert.equal(cardBox(boxes, 700), null);
   assert.equal(cardBox([box('NIK', 40, 310, 95)], 1100), null);
 });
+
+test('Nama jalan: JL yang hilang diambil dari bacaan lain yang mirip', () => {
+  const alamat = (text, extra) => buildRecord('1.pdf', [{ type: 'ktp', text, ...extra }]).alamat;
+  assert.equal(alamat('Alamat LIKAN KENANGA 5', { jalanBaris: ':JL IKAN KENANGA 5' }), 'JL. IKAN KENANGA 5');
+  assert.equal(alamat('Alamat L IKAN KENANGA 5'), 'JL. IKAN KENANGA 5');
+  assert.equal(alamat('Alamat LINGKUNGAN MAWAR', { jalanBaris: 'JL. KENANGA 5' }), 'LINGKUNGAN MAWAR');
+});

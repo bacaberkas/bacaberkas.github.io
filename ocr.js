@@ -46,15 +46,28 @@ export async function read(canvas) {
   return { text: lines.map((l) => l.map((b) => b.text).join(' ')).join('\n'), boxes: lines.flat() };
 }
 
-// Potongan gambar baris NIK, untuk dicocokkan mata di atas kolom NIK.
+// Potongan gambar di sekitar kotak teks, untuk dicocokkan mata di atas kolomnya.
+function cropBoxes(canvas, list) {
+  const x = Math.min(...list.map((b) => b.x)), y = Math.min(...list.map((b) => b.y));
+  const pad = (list[0].y2 - list[0].y) * 0.2;
+  const c = document.createElement('canvas');
+  c.width = Math.max(...list.map((b) => b.x2)) - x + pad * 2; c.height = Math.max(...list.map((b) => b.y2)) - y + pad * 2;
+  c.getContext('2d').drawImage(canvas, x - pad, y - pad, c.width, c.height, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.92);
+}
+
 export function nikCrop(canvas, boxes) {
   const b = boxes.find((x) => x.text.replace(/\D/g, '').length >= 14);
-  if (!b) return '';
-  const pad = (b.y2 - b.y) * 0.2;
-  const c = document.createElement('canvas');
-  c.width = b.x2 - b.x + pad * 2; c.height = b.y2 - b.y + pad * 2;
-  c.getContext('2d').drawImage(canvas, b.x - pad, b.y - pad, c.width, c.height, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', 0.92);
+  return b ? cropBoxes(canvas, [b]) : '';
+}
+
+// Nama panjang berlanjut ke baris di bawahnya, sebelum Tempat/Tgl Lahir.
+function nameCrop(canvas, boxes, nama) {
+  if (!nama) return '';
+  const h = nama.y2 - nama.y;
+  const lanjut = boxes.find((b) => b.y > nama.y + h * 0.6 && b.y < nama.y2 + h * 0.6 && Math.abs(b.x - nama.x) < h * 1.5
+    && !/\d{4}|^\W*Temp/i.test(b.text));
+  return cropBoxes(canvas, lanjut ? [nama, lanjut] : [nama]);
 }
 
 // Potongan bagian Alamat sampai Kecamatan, untuk dicocokkan dengan mata.
@@ -67,7 +80,9 @@ export function addressCrop(canvas, boxes) {
   // Nilai berada di kanan label; batasi lebar supaya pas foto tidak ikut.
   const values = area.filter((b) => b.x > top.x2);
   if (!values.length) return '';
-  const x = Math.max(0, Math.min(...values.map((b) => b.x)) - h), y = Math.max(0, top.y - h * 0.5);
+  // Label Alamat tidak terbaca: mulai lebih tinggi agar baris jalan di atas RT tidak terpotong.
+  const atas = /^\s*RT/.test(top.text) ? 1.8 : 0.5;
+  const x = Math.max(0, Math.min(...values.map((b) => b.x)) - h), y = Math.max(0, top.y - h * atas);
   const c = document.createElement('canvas');
   c.width = Math.max(...values.map((b) => b.x2)) - x + h; c.height = bottom.y2 - y + h * 0.3;
   c.getContext('2d').drawImage(canvas, x, y, c.width, c.height, 0, 0, c.width, c.height);
@@ -132,6 +147,7 @@ export async function rereadLines(canvas, boxes) {
   const barisRt = boxes.find((b) => /\d{3}\s*[\/:]\s*\d{3}/.test(b.text)) ?? after(/^\s*[RA][TI1]\W{0,2}[RA]?W/i);
   const barisLahir = boxes.filter((b) => /\d{2}\W{0,2}\d{2}\W{1,2}(19|20)\d{2}/.test(b.text)).sort((a, b) => a.y - b.y)[0];
   return {
+    namaFoto: nameCrop(canvas, boxes, nama),
     rtBaris: await variasi(barisRt), lahirBaris: await variasi(barisLahir),
     namaBaris: await line(nama), jalanBaris: await line(jalan), nikBaris: await line(nik),
     kelBaris: await line(after(/^\s*Ke.{0,3}D/i)), kecBaris: await line(after(/^\s*Kec/i)),

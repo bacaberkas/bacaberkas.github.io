@@ -110,7 +110,7 @@ export function parseKtp(text) {
   const lahir = findDate(text);
   const jk = /PEREMPUAN/i.test(text) ? 'P' : /LAKI/i.test(text) ? 'L' : '';
   // Label sering salah eja ("Alamal", "RTFW", "KeVDosa"), jadi polanya dibuat longgar.
-  const jalan = spaceStreet(value(text, 'A[a-z]{1,3}a[tl]').replace(/^J[UI]?L(\b\.?\s*|(?=[A-Z]{3}))/i, 'JL. '));
+  const jalan = spaceStreet(value(text, 'A[a-z]{1,3}a[tl]').replace(/^(J[UI]?L(\b\.?\s*|(?=[A-Z]{3}))|L\s+(?=[A-Z]{3}))/i, 'JL. '));
   const rt = value(text, 'RT.{0,3}?W{1,2}') || (text.match(/(?<!\d)\d{3}\s*[\/:]\s*\d{3}(?!\d)/)?.[0] ?? '');
   const kel = value(text, 'Ke[a-z]{0,2}\\W?D[a-z]{2,3}');
   const kec = value(text, 'Kec[a-z.]{4,7}');
@@ -254,6 +254,10 @@ function readKtp(page, wilayah) {
   for (const [f, v] of [['kel', baris(page.kelBaris)], ['kec', baris(page.kecBaris)], ['kota', cityName(page.kotaBaris ?? '')]]) {
     if (v && (!k[f] || (bare(k[f]) === bare(v) && spaces(v) >= spaces(k[f])))) k[f] = v;
   }
+  // "JL" mudah hilang (mis. LIKAN): bila bacaan lain yang mirip memuatnya, pakai bacaan itu.
+  if (k.jalan && !k.jalan.startsWith('JL.')) {
+    k.jalan = [jalan, ...reads.map((r) => r.jalan)].find((v) => v.startsWith('JL.') && distance(bare(v), bare(k.jalan)) <= 4) ?? k.jalan;
+  }
   k.rt = often([...reads.map((r) => r.rt), ...(page.rtBaris ?? [])].map(rtRw)) || k.rt;
   Object.assign(k, fixRegion({ kel: k.kel, kec: k.kec, kota: k.kota, prov: k.prov }, wilayah));
   k.alamat = joinAddress(k);
@@ -309,6 +313,7 @@ export function buildRecord(fileName, pages, wilayah) {
     mrzWarn: id.warn ?? [],
     nikRagu: id.ragu ?? false,
     nikFoto: idPage?.nikFoto ?? '',
+    namaFoto: idPage?.namaFoto ?? '',
     alamatFoto: idPage?.alamatFoto ?? '',
     checked: false,
   };

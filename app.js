@@ -180,6 +180,7 @@ function show(i) {
     };
     const copy = Object.assign(document.createElement('button'), { textContent: 'Copy', onclick: async () => { copy.textContent = await toClipboard(input.value) ? 'Tersalin' : 'Gagal'; } });
     box.append(l);
+    if (key === 'nama' && r.namaFoto) box.append(Object.assign(document.createElement('img'), { src: r.namaFoto, alt: 'Potongan foto nama', className: 'nik-foto' }));
     if (key === 'nik' && r.nikFoto) box.append(Object.assign(document.createElement('img'), { src: r.nikFoto, alt: 'Potongan foto NIK', className: 'nik-foto' }));
     if (key === 'alamat' && r.alamatFoto) box.append(Object.assign(document.createElement('img'), { src: r.alamatFoto, alt: 'Potongan foto alamat', className: 'nik-foto' }));
     box.append(input, copy);
