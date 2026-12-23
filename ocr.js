@@ -1,4 +1,6 @@
 // PaddleOCR berjalan di browser (worker terpisah). Model dan mesin dimuat dari folder program.
+import { streetBoxes } from './parser.js';
+
 const url = (p) => new URL(`./vendor/paddle/${p}`, import.meta.url).href;
 
 // Worker dibuat dari blob: supaya ikut terkunci oleh aturan keamanan (CSP) halaman.
@@ -82,9 +84,10 @@ export function addressCrop(canvas, boxes) {
   if (!values.length) return '';
   // Label Alamat tidak terbaca: mulai lebih tinggi agar baris jalan di atas RT tidak terpotong.
   const atas = /^\s*RT/.test(top.text) ? 1.8 : 0.5;
-  const x = Math.max(0, Math.min(...values.map((b) => b.x)) - h), y = Math.max(0, top.y - h * atas);
+  const x = Math.max(0, Math.min(...values.map((b) => b.x)) - h);
+  const y = Math.max(0, Math.min(top.y - h * atas, ...streetBoxes(boxes).map((b) => b.y - h * 0.3)));
   const c = document.createElement('canvas');
-  c.width = Math.max(...values.map((b) => b.x2)) - x + h; c.height = bottom.y2 - y + h * 0.3;
+  c.width = Math.max(...[...values, ...streetBoxes(boxes)].map((b) => b.x2)) - x + h; c.height = bottom.y2 - y + h * 0.3;
   c.getContext('2d').drawImage(canvas, x, y, c.width, c.height, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', 0.92);
 }
@@ -146,10 +149,20 @@ export async function rereadLines(canvas, boxes) {
   };
   const barisRt = boxes.find((b) => /\d{3}\s*[\/:]\s*\d{3}/.test(b.text)) ?? after(/^\s*[RA][TI1]\W{0,2}[RA]?W/i);
   const barisLahir = boxes.filter((b) => /\d{2}\W{0,2}\d{2}\W{1,2}(19|20)\d{2}/.test(b.text)).sort((a, b) => a.y - b.y)[0];
+  // Alamat dua baris: tiap potongan dibaca sendiri lalu digabung.
+  const bagian = streetBoxes(boxes);
+  const jalanDua = bagian.length > 1 && bagian.at(-1).y - bagian[0].y > (bagian[0].y2 - bagian[0].y) * 0.6;
+  let jalanBaris = '';
+  if (jalanDua) {
+    const isi = [];
+    for (const b of bagian) isi.push((await line(b)).replace(/^\W+/, ''));
+    jalanBaris = isi.join(' ');
+  } else jalanBaris = await line(jalan);
   return {
+    jalanDua,
     namaFoto: nameCrop(canvas, boxes, nama),
     rtBaris: await variasi(barisRt), lahirBaris: await variasi(barisLahir),
-    namaBaris: await line(nama), jalanBaris: await line(jalan), nikBaris: await line(nik),
+    namaBaris: await line(nama), jalanBaris, nikBaris: await line(nik),
     kelBaris: await line(after(/^\s*Ke.{0,3}D/i)), kecBaris: await line(after(/^\s*Kec/i)),
     kotaBaris: await line(boxes.find((b) => /^\s*(KOTA|KABUPATEN)/i.test(b.text))),
   };

@@ -255,7 +255,7 @@ function readKtp(page, wilayah) {
   }
   const jalan = spaceStreet(baris(page.jalanBaris).replace(/^J[UI]?L\b\.?\s*/i, 'JL. '));
   const [lama, baru] = [bare(k.jalan), bare(jalan)];
-  if (jalan && (!lama || (lama === baru && spaces(jalan) >= spaces(k.jalan)) || lostLetters(lama, baru) || lostLetters(baru, lama))) k.jalan = jalan;
+  if (jalan && (page.jalanDua || !lama || (lama === baru && spaces(jalan) >= spaces(k.jalan)) || lostLetters(lama, baru) || lostLetters(baru, lama))) k.jalan = jalan;
   for (const [f, v] of [['kel', baris(page.kelBaris)], ['kec', baris(page.kecBaris)], ['kota', cityName(page.kotaBaris ?? '')]]) {
     if (v && (!k[f] || (bare(k[f]) === bare(v) && spaces(v) >= spaces(k[f])))) k[f] = v;
   }
@@ -294,6 +294,16 @@ export const tidyName = (nama, namaTamu) => {
   const [a, b] = [letters(nama), letters(namaTamu)];
   return !/['’]/.test(nama) && b.length > 5 && Math.abs(a.length - b.length) < 3 && distance(a, b) <= 2 ? namaTamu.toUpperCase() : nama;
 };
+
+// Semua potongan nilai alamat: di kolom kanan, di antara baris jenis kelamin dan RT/RW (bisa dua baris).
+export function streetBoxes(boxes) {
+  const rt = boxes.find((b) => /^\s*RT/.test(b.text));
+  const jk = boxes.find((b) => /PEREMPUAN|LAKI/i.test(b.text));
+  if (!rt || !jk) return [];
+  const mid = (b) => (b.y + b.y2) / 2, h = rt.y2 - rt.y;
+  return boxes.filter((b) => b.x > rt.x2 && mid(b) > mid(jk) + h * 0.7 && mid(b) < mid(rt) - h * 0.7)
+    .sort((a, b) => (Math.abs(mid(a) - mid(b)) < h * 0.5 ? a.x - b.x : a.y - b.y));
+}
 
 // Perbaiki per kata dari folio: satu huruf salah pada kata yang sama panjang, atau dua kata yang menempel.
 // Folio diketik manual dan bisa salah juga, jadi setiap penggantian ditandai untuk dicek.

@@ -1,7 +1,7 @@
 // Semua data di sini fiktif.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pageType, parseKtp, parsePassport, parseVoucher, checkNik, mrzDigit, sameName, buildRecord, warnings, tidyName, ktpScore, reviewGroup, cardBox } from '../parser.js';
+import { pageType, parseKtp, parsePassport, parseVoucher, checkNik, mrzDigit, sameName, buildRecord, warnings, tidyName, ktpScore, reviewGroup, cardBox, streetBoxes } from '../parser.js';
 
 const ktp = `PROVINSI CONTOH
 KOTA FIKTIF
@@ -239,4 +239,23 @@ test('gelar di baris kedua ikut terbaca', () => {
 test('dua bacaan nama yang berbeda ditandai meragukan', () => {
   const r = tamu('MR. SLAMET', 'BUDI HARTONO', { namaBaris: ': BUDI HARTOMO' });
   assert.ok(r.namaRagu);
+});
+
+// Kotak teks KTP fiktif: label di kiri (x=0), nilai di kolom kanan (x=200).
+const kotak = (text, x, y) => ({ text, x, y, x2: x + text.length * 10, y2: y + 20 });
+const kartu = [
+  kotak('enis kelamin', 0, 100), kotak(': PEREMPUAN', 200, 100), kotak('Gol. Darah', 400, 100),
+  kotak('Jamat', 0, 130), kotak(': PRM CONTOH III JL.FIKTIF BLK', 200, 130),
+  kotak('B/04', 215, 160),
+  kotak('RT/RW', 40, 190), kotak(': 001/007', 200, 190),
+];
+
+test('alamat dua baris: kedua baris di atas RT diambil berurutan', () => {
+  assert.deepEqual(streetBoxes(kartu).map((b) => b.text), [': PRM CONTOH III JL.FIKTIF BLK', 'B/04']);
+  assert.deepEqual(streetBoxes(kartu.filter((b) => !/PEREMPUAN/.test(b.text))), []);
+});
+
+test('bacaan dua baris menggantikan jalan yang hanya berisi baris kedua', () => {
+  const r = buildRecord('1 X.pdf', [{ type: 'ktp', text: 'NIK : 9901015708900001\nAlamat : B/04\nRT/RW : 001/007', jalanBaris: 'PRM CONTOH III JL.FIKTIF BLK B/04', jalanDua: true }]);
+  assert.match(r.alamat, /^PRM CONTOH III JL\.\s?FIKTIF BLK B\/04, RT\.001/);
 });

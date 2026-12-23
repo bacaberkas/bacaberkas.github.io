@@ -1,4 +1,7 @@
 [
+  {"versi": 45, "tanggal": "23 Des 2026", "judul": "Alamat dua baris",
+   "berhasil": ["Alamat KTP yang terpotong menjadi dua baris dibaca keduanya", "Potongan foto alamat memuat baris pertama secara utuh"],
+   "belum": ["Belum dicoba pada foto KTP asli dengan alamat dua baris"]},
   {"versi": 44, "tanggal": "23 Des 2026", "judul": "Nama dicocokkan dengan folio",
    "berhasil": ["Kata pada nama yang salah satu huruf atau menempel diperbaiki dari nama di folio, lalu ditandai untuk dicek", "Gelar di baris kedua nama ikut terbaca", "Nama yang bacaannya tidak konsisten ditandai cek manual"],
    "belum": ["Foto KTP yang buram masih bisa salah tanpa tanda"]},
