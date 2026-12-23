@@ -29,6 +29,9 @@ input, textarea { font:inherit; width:100%; padding:7px 9px; border:1px solid va
 #news .belum li { color:var(--warn); }
 #start { max-width:560px; margin:40px auto; padding:0 16px; display:grid; gap:12px; }
 #error { color:#a11; }
+#start h2 { font-size:15px; margin:16px 0 0; }
+#start details p { margin:6px 0 0; }
+#start summary { cursor:pointer; }
 #review { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,3fr) minmax(320px,2fr); }
 .doc { display:flex; flex-direction:column; min-height:0; border-right:1px solid var(--line); }
 .tools { display:flex; flex-wrap:wrap; gap:8px; padding:8px 12px; align-items:center; }

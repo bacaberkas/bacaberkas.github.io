@@ -1,4 +1,7 @@
 [
+  {"versi": 35, "tanggal": "23 Des 2026", "judul": "Tanya jawab dan gambar pratinjau",
+   "berhasil": ["Tanya jawab singkat di halaman awal", "Gambar pratinjau saat link dibagikan"],
+   "belum": []},
   {"versi": 34, "tanggal": "23 Des 2026", "judul": "Info situs untuk mesin pencari",
    "berhasil": ["Deskripsi halaman, pratinjau saat link dibagikan, robots.txt, sitemap, dan llms.txt"],
    "belum": []},

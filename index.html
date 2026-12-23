@@ -12,6 +12,10 @@
 <meta property="og:title" content="Cek Data Tamu">
 <meta property="og:description" content="Baca data tamu (NIK, nama, alamat, ID pemesanan) dari PDF langsung di browser. Tidak ada data yang disimpan.">
 <meta property="og:url" content="https://bacaberkas.github.io/">
+<meta property="og:image" content="https://bacaberkas.github.io/pratinjau.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Apakah data tamu disimpan?","acceptedAnswer":{"@type":"Answer","text":"Tidak. PDF dibaca di browser Anda dan hasilnya hilang saat tab ditutup. Halaman ini hanya mengingat nomor versi update yang sudah Anda baca."}},{"@type":"Question","name":"File apa yang bisa dibaca?","acceptedAnswer":{"@type":"Answer","text":"PDF hasil scan yang berisi KTP, paspor, atau SIM, serta voucher pemesanan."}},{"@type":"Question","name":"Apakah hasilnya pasti benar?","acceptedAnswer":{"@type":"Answer","text":"Tidak. Foto yang buram atau tertutup bisa salah terbaca. Cocokkan NIK, nama, dan alamat dengan gambar sebelum dipakai."}},{"@type":"Question","name":"Kenapa folder Drive saya gagal dibaca?","acceptedAnswer":{"@type":"Answer","text":"Pastikan aksesnya \"Siapa saja yang memiliki link\", atau pakai Login Google. Google juga bisa menolak sementara bila unduhan terlalu banyak; pilih PDF dari komputer sebagai gantinya."}}]}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Cek Data Tamu","url":"https://bacaberkas.github.io/","description":"Baca data tamu (NIK, nama, alamat, ID pemesanan) dari PDF langsung di browser. Tidak ada data yang disimpan.","inLanguage":"id","publisher":{"@type":"Organization","name":"bacaberkas","url":"https://bacaberkas.github.io/","sameAs":["https://github.com/bacaberkas"]}}</script>
 <link rel="stylesheet" href="style.css">
 <script src="https://accounts.google.com/gsi/client" async></script>
@@ -54,6 +58,11 @@
   <p>Atau pilih file PDF dari komputer:</p>
   <input id="files" type="file" accept="application/pdf" multiple>
   <p id="error" role="alert"></p>
+  <h2>Tanya jawab</h2>
+  <details><summary>Apakah data tamu disimpan?</summary><p>Tidak. PDF dibaca di browser Anda dan hasilnya hilang saat tab ditutup. Halaman ini hanya mengingat nomor versi update yang sudah Anda baca.</p></details>
+  <details><summary>File apa yang bisa dibaca?</summary><p>PDF hasil scan yang berisi KTP, paspor, atau SIM, serta voucher pemesanan.</p></details>
+  <details><summary>Apakah hasilnya pasti benar?</summary><p>Tidak. Foto yang buram atau tertutup bisa salah terbaca. Cocokkan NIK, nama, dan alamat dengan gambar sebelum dipakai.</p></details>
+  <details><summary>Kenapa folder Drive saya gagal dibaca?</summary><p>Pastikan aksesnya "Siapa saja yang memiliki link", atau pakai Login Google. Google juga bisa menolak sementara bila unduhan terlalu banyak; pilih PDF dari komputer sebagai gantinya.</p></details>
 </section>
 
 <main id="review" hidden>
