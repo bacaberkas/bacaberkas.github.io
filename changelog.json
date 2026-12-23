@@ -1,4 +1,7 @@
 [
+  {"versi": 37, "tanggal": "23 Des 2026", "judul": "Pembacaan KTP dan SIM lebih teliti",
+   "berhasil": ["KTP yang bersebelahan dengan struk dibaca dari potongan kartunya saja", "RT/RW dan tanggal lahir dibaca ulang dari barisnya", "Garis miring RT/RW pada SIM tidak lagi hilang", "Satu angka NIK yang rusak pada bagian tanggal diisi dari tanggal lahir dan ditandai cek manual"],
+   "belum": ["Nama jalan dan nama pada KTP buram masih bisa salah"]},
   {"versi": 36, "tanggal": "23 Des 2026", "judul": "Halaman awal lebih ringan",
    "berhasil": ["Mesin baca baru diunduh saat mulai membaca", "Label dan struktur halaman diperbaiki untuk pembaca layar"],
    "belum": ["File pertama perlu waktu untuk mengunduh mesin baca"]},

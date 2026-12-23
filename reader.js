@@ -1,6 +1,6 @@
 // Satu PDF -> satu baris data tamu: render tiap halaman, OCR, lalu uraikan. Semua di memori.
-import { pageType, ktpScore, buildRecord } from './parser.js';
-import { read, nikCrop, addressCrop, rereadLines } from './ocr.js';
+import { pageType, ktpScore, buildRecord, cardBox } from './parser.js';
+import { read, nikCrop, addressCrop, rereadLines, rereadSim } from './ocr.js';
 
 
 // Daftar nama wilayah untuk mengoreksi salah baca; tanpa berkas ini program tetap jalan.
@@ -46,6 +46,16 @@ async function readUpright(canvas) {
   return { canvas, ...found };
 }
 
+// Kartu kecil di halaman (bersebelahan dengan struk, dsb.) dibaca ulang dari potongan yang diperbesar.
+async function zoomCard(found) {
+  const box = cardBox(found.boxes, found.canvas.width);
+  if (!box) return found;
+  const c = newCanvas(box.w * 2, box.h * 2);
+  c.getContext('2d').drawImage(found.canvas, box.x, box.y, box.w, box.h, 0, 0, c.width, c.height);
+  const next = await read(c);
+  return ktpScore(next.text) >= ktpScore(found.text) ? { canvas: c, ...next } : found;
+}
+
 // Latar KTP berwarna terang di salah satu kanal; teks hitam gelap di semua kanal.
 function dropBackground(g, c) {
   const img = g.getImageData(0, 0, c.width, c.height), p = img.data;
@@ -77,9 +87,14 @@ export async function readPdf(name, bytes, onPage) {
     const pdf = await task.promise;
     for (let n = 1; n <= pdf.numPages; n++) {
       onPage(n, pdf.numPages);
-      const { canvas, text, boxes } = await readUpright(await render(await pdf.getPage(n)));
-      const type = pageType(text);
-      const extra = type === 'ktp' ? await readKtpExtras(canvas, boxes) : {};
+      let found = await readUpright(await render(await pdf.getPage(n)));
+      const type = pageType(found.text);
+      // Gambar halaman yang disimpan tetap utuh; potongan kartu hanya untuk dibaca.
+      const { canvas } = found;
+      if (type === 'ktp') found = await zoomCard(found);
+      if (type === 'sim') found.text = await rereadSim(canvas, found.boxes, found.text);
+      const { text } = found;
+      const extra = type === 'ktp' ? await readKtpExtras(found.canvas, found.boxes) : {};
       const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.9));
       pages.push({ type, text, ...extra, url: URL.createObjectURL(blob) });
     }

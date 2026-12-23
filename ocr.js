@@ -74,6 +74,22 @@ export function addressCrop(canvas, boxes) {
   return c.toDataURL('image/jpeg', 0.92);
 }
 
+// SIM: "RT 1/23" kadang terbaca "RT 123"; baris itu dibaca ulang sendirian.
+export async function rereadSim(canvas, boxes, text) {
+  const b = boxes.find((x) => /^\W*(\d\W+)?RT\W*\d{3,4}(?![\d\/])/.test(x.text));
+  if (!b) return text;
+  const h = b.y2 - b.y;
+  const c = document.createElement('canvas');
+  c.width = (b.x2 - b.x + h) * 1.5 + 60; c.height = h * 1.8 + 60;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(canvas, b.x - h * 0.5, b.y - h * 0.1, b.x2 - b.x + h, h * 1.2, 30, 30, (b.x2 - b.x + h) * 1.5, h * 1.8);
+  const ulang = (await read(c)).text.replace(/\n/g, ' ');
+  // Hanya angka RT/RW yang diganti; nama daerah di baris itu tetap dari bacaan utama.
+  const angka = ulang.match(/\d{1,3}\s*\/\s*\d{1,3}/)?.[0];
+  return angka ? text.replace(b.text, b.text.replace(/\d{3,4}/, angka)) : text;
+}
+
 // Cari baris nama (di bawah NIK) dan baris jalan, lalu baca ulang masing-masing sendirian.
 export async function rereadLines(canvas, boxes) {
   const nik = boxes.find((b) => b.text.replace(/\D/g, '').length >= 14);
@@ -85,22 +101,38 @@ export async function rereadLines(canvas, boxes) {
   const jalan = boxes.find((b) => /(^|:)\s*J[UI]?L\b/.test(b.text))
     ?? (rt && boxes.filter((b) => b.x > rt.x2 && b.y < rt.y - (rt.y2 - rt.y) / 2 && b.y > rt.y - (rt.y2 - rt.y) * 2)
       .sort((a, b) => b.y - a.y)[0]);
-  const line = async (b) => {
+  const line = async (b, scale = 1.3, pick) => {
     if (!b) return '';
     const h = b.y2 - b.y, w = b.x2 - b.x + h * 0.5;
     const c = document.createElement('canvas');
-    c.width = w * 1.3 + 60; c.height = h * 1.2 + 60;
+    c.width = w * scale + 60; c.height = h * 1.2 * scale / 1.3 + 60;
     const g = c.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-    g.drawImage(canvas, b.x - h * 0.25, b.y - h * 0.1, w, h * 1.2, 30, 30, w * 1.3, h * 1.2);
+    g.drawImage(canvas, b.x - h * 0.25, b.y - h * 0.1, w, h * 1.2, 30, 30, w * scale, h * 1.2 * scale / 1.3);
+    if (pick) {
+      const img = g.getImageData(0, 0, c.width, c.height), p = img.data;
+      for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = pick(p[i], p[i + 1], p[i + 2]);
+      g.putImageData(img, 0, 0);
+    }
     return (await read(c)).text.replace(/\n/g, ' ');
+  };
+  // Baris yang sering salah dibaca ulang dengan beberapa olahan warna; hasilnya dipilih di parser.
+  const variasi = async (b) => {
+    const out = [];
+    for (const pick of [undefined, Math.max, (r, g, biru) => biru]) {
+      for (const scale of [1.3, 1]) out.push(await line(b, scale, pick));
+    }
+    return out.filter(Boolean);
   };
   // Nilai di kanan label, pada baris yang sama.
   const after = (label) => {
     const l = boxes.find((b) => label.test(b.text));
     return l && boxes.find((b) => b.x > l.x2 && Math.abs((b.y + b.y2) - (l.y + l.y2)) < l.y2 - l.y);
   };
+  const barisRt = boxes.find((b) => /\d{3}\s*[\/:]\s*\d{3}/.test(b.text)) ?? after(/^\s*[RA][TI1]\W{0,2}[RA]?W/i);
+  const barisLahir = boxes.filter((b) => /\d{2}\W{0,2}\d{2}\W{1,2}(19|20)\d{2}/.test(b.text)).sort((a, b) => a.y - b.y)[0];
   return {
+    rtBaris: await variasi(barisRt), lahirBaris: await variasi(barisLahir),
     namaBaris: await line(nama), jalanBaris: await line(jalan), nikBaris: await line(nik),
     kelBaris: await line(after(/^\s*Ke.{0,3}D/i)), kecBaris: await line(after(/^\s*Kec/i)),
     kotaBaris: await line(boxes.find((b) => /^\s*(KOTA|KABUPATEN)/i.test(b.text))),

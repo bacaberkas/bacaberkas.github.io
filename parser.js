@@ -98,13 +98,16 @@ const secondLine = (text) => {
   return i > 1 && /^[A-Z][A-Z .,'’]{3,}$/.test(l) && /^\W*Nam|^\s*:/i.test(lines[i - 2]) ? l : '';
 };
 
+// OCR kadang membaca tanda hubung pertama sebagai spasi.
+const findDate = (text) => text.match(/(?<!\d)(\d{2})\s*[-–.\s]\s*(\d{2})\s*[-–.]\s*((?:19|20)\d{2})/)?.slice(1).join('-') ?? '';
+
 export function parseKtp(text) {
   const nikLine = text.match(/N[I1l]K\s*[:;=]?\s*([0-9OoDQIl|iLZzASsGbTBgq ]{14,24})/);
   // Cadangan: baris yang isinya hampir hanya angka, mis. "5203072.06980001".
   const exact = text.match(/N[I1l]K\s*[:;=]?\s*(\d{16})(?!\d)/)?.[1];
   const nik = exact ?? (nikLine ? toDigits(nikLine[1]) : (text.match(/\b\d{16}\b/)?.[0]
     ?? text.split('\n').map((l) => (/^[\d .:]{16,22}$/.test(l) ? l.replace(/\D/g, '') : '')).find((d) => d.length === 16) ?? ''));
-  const lahir = text.match(/(\d{2})\s*[-–.]\s*(\d{2})\s*[-–.]\s*((?:19|20)\d{2})/);
+  const lahir = findDate(text);
   const jk = /PEREMPUAN/i.test(text) ? 'P' : /LAKI/i.test(text) ? 'L' : '';
   // Label sering salah eja ("Alamal", "RTFW", "KeVDosa"), jadi polanya dibuat longgar.
   const jalan = spaceStreet(value(text, 'A[a-z]{1,3}a[tl]').replace(/^J[UI]?L(\b\.?\s*|(?=[A-Z]{3}))/i, 'JL. '));
@@ -113,7 +116,7 @@ export function parseKtp(text) {
   const kec = value(text, 'Kec[a-z.]{4,7}');
   const { kota, prov } = parseRegion(text);
   const alamat = joinAddress({ jalan, rt, kel, kec, kota, prov });
-  return { jalan, rt, kel, kec, kota, prov, nik, nama: value(text, 'Nam[a-z]'), nama2: secondLine(text), tglLahir: lahir ? `${lahir[1]}-${lahir[2]}-${lahir[3]}` : '', jk, alamat };
+  return { jalan, rt, kel, kec, kota, prov, nik, nama: value(text, 'Nam[a-z]'), nama2: secondLine(text), tglLahir: lahir, jk, alamat };
 }
 
 // Mengembalikan daftar peringatan; kosong berarti cocok.
@@ -204,6 +207,38 @@ export function parseSim(text) {
 // KTP diutamakan, lalu paspor, lalu SIM.
 export const findIdPage = (pages) => ['ktp', 'paspor', 'sim'].map((t) => pages.find((p) => p.type === t)).find(Boolean);
 
+// Kartu yang hanya mengisi sebagian halaman (mis. bersebelahan dengan struk) dipotong lalu dibaca ulang.
+// Lebarnya diperkirakan dari judul provinsi, yang berada di tengah kartu.
+export function cardBox(boxes, width) {
+  const judul = boxes.find((b) => /P[A-Z]{1,3}V[I1L]NS/i.test(b.text));
+  const label = boxes.find((b) => /^\s*N[I1l]K/.test(b.text));
+  if (!judul || !label) return null;
+  const separuh = (judul.x + judul.x2) / 2 - label.x;
+  const x = Math.max(0, label.x - separuh * 0.1);
+  const w = Math.min(width - x, separuh * 2.2);
+  if (separuh <= 0 || w > width * 0.75) return null;
+  return { x, y: Math.max(0, judul.y - (judul.y2 - judul.y)), w, h: w * 0.68 };
+}
+
+// Nilai tersering di antara beberapa bacaan.
+const often = (list) => {
+  const n = new Map();
+  for (const v of list.filter(Boolean)) n.set(v, (n.get(v) ?? 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+};
+const rtRw = (s) => {
+  const m = s.match(/(?<!\d)(\d{3})\s*[\/:.\s]\s*(\d{3})(?!\d)/);
+  return m ? `${m[1]}/${m[2]}` : '';
+};
+// Satu angka tanggal di dalam NIK yang rusak (terbaca titik) diisi dari tanggal lahir.
+const patchNik = (s, tgl, jk) => {
+  const t = s.replace(/^[^0-9]+|[^0-9]+$/g, '');
+  const i = t.search(/\D/);
+  if (!tgl || !jk || t.length !== 16 || (i !== 6 && i !== 7) || !/^\d+[.,:]\d+$/.test(t)) return '';
+  const hari = String(+tgl.slice(0, 2) + (jk === 'P' ? 40 : 0)).padStart(2, '0');
+  return t.slice(0, i) + hari[i - 6] + t.slice(i + 1);
+};
+
 // Gabungkan beberapa bacaan satu KTP (`alts` = olahan gambar lain); alamat dipilih per bagian.
 // NIK yang cocok dengan tanggal lahir diutamakan; bila tidak ada, diisi tetapi ditandai `ragu`.
 function readKtp(page, wilayah) {
@@ -219,17 +254,24 @@ function readKtp(page, wilayah) {
   for (const [f, v] of [['kel', baris(page.kelBaris)], ['kec', baris(page.kecBaris)], ['kota', cityName(page.kotaBaris ?? '')]]) {
     if (v && (!k[f] || (bare(k[f]) === bare(v) && spaces(v) >= spaces(k[f])))) k[f] = v;
   }
+  k.rt = often([...reads.map((r) => r.rt), ...(page.rtBaris ?? [])].map(rtRw)) || k.rt;
   Object.assign(k, fixRegion({ kel: k.kel, kec: k.kec, kota: k.kota, prov: k.prov }, wilayah));
   k.alamat = joinAddress(k);
   for (const f of ['nik', 'nama', 'jk']) k[f] ||= reads.find((r) => r[f])?.[f] ?? '';
   const second = reads.find((r) => r.nama2)?.nama2;
   if (k.nama && second && !bare(k.nama).includes(bare(second))) k.nama = `${k.nama} ${second}`;
   // NIK diterima bila cocok dengan tanggal lahir dari salah satu bacaan.
-  const dates = [...new Set(reads.map((r) => r.tglLahir).filter(Boolean))];
+  const allDates = [...reads.map((r) => r.tglLahir), ...(page.lahirBaris ?? []).map(findDate)].filter(Boolean);
+  const dates = [...new Set(allDates)];
   const niks = [...new Set([k.nik, ...reads.map((r) => r.nik), toDigits(baris(page.nikBaris))].filter((n) => /^\d{16}$/.test(n)))];
-  k.tglLahir = dates[0] ?? '';
+  k.tglLahir = often(allDates);
+  k.jk ||= reads.find((r) => r.jk)?.jk ?? '';
   let nik = niks[0] ?? '';
   let ragu = Boolean(nik) && dates.length > 0;
+  if (!nik) {
+    nik = [page.text, ...(page.alts ?? [])].flatMap((t) => t.split('\n')).map((l) => patchNik(l, k.tglLahir, k.jk)).find(Boolean) ?? '';
+    ragu = Boolean(nik);
+  }
   for (const n of niks) {
     const d = dates.find((x) => !checkNik(n, x, k.jk).length);
     if (d) { nik = n; k.tglLahir = d; ragu = false; break; }

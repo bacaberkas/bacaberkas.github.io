@@ -1,7 +1,7 @@
 // Semua data di sini fiktif.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pageType, parseKtp, parsePassport, parseVoucher, checkNik, mrzDigit, sameName, buildRecord, warnings, tidyName, ktpScore, reviewGroup } from '../parser.js';
+import { pageType, parseKtp, parsePassport, parseVoucher, checkNik, mrzDigit, sameName, buildRecord, warnings, tidyName, ktpScore, reviewGroup, cardBox } from '../parser.js';
 
 const ktp = `PROVINSI CONTOH
 KOTA FIKTIF
@@ -176,4 +176,31 @@ test('SIM tanpa judul dikenali dari pola nomornya', () => {
   assert.equal(pageType(text), 'sim');
   const r = buildRecord('1.pdf', [{ type: 'sim', text }]);
   assert.deepEqual([r.nama, r.alamat], ['BUDI FIKTIF', 'DUSUN CONTOH, RT.022, RW.005, DESA, KOTA FIKTIF']);
+});
+
+test('RT/RW: dipilih yang tersering dari bacaan ulang barisnya', () => {
+  const r = buildRecord('1.pdf', [{ type: 'ktp', text: 'RT/RW 881/004\nKel/Desa FIKTIF', rtBaris: ['RT/RW : 001:004', '001/004', '0014004'] }]);
+  assert.equal(r.alamat, 'RT.001, RW.004, FIKTIF');
+});
+
+test('Tanggal lahir: baris yang dibaca ulang dipakai untuk mencocokkan NIK', () => {
+  const r = buildRecord('1.pdf', [{ type: 'ktp', text: 'NIK : 9901015708900001\nTgl Lahir : X, 17-08-1905', lahirBaris: ['X, 17-08-1990'] }]);
+  assert.deepEqual([r.tglLahir, r.nikRagu], ['17-08-1990', false]);
+  assert.equal(parseKtp('Tgl Lahir : X, 17 08-1990\n01-02-2023').tglLahir, '17-08-1990');
+});
+
+test('NIK: satu angka tanggal yang rusak diisi dari tanggal lahir, tetap ditandai', () => {
+  const r = buildRecord('1.pdf', [{ type: 'ktp', text: 'PEREMPUAN\n990101.708900001\nTgl Lahir : X, 17-08-1990' }]);
+  assert.deepEqual([r.nik, r.nikRagu], ['9901015708900001', true]);
+  assert.equal(buildRecord('1.pdf', [{ type: 'ktp', text: '990101.708900001' }]).nik, '');
+});
+
+test('kartu KTP kecil di halaman dipotong, kartu penuh tidak', () => {
+  const box = (text, x, y, x2) => ({ text, x, y, x2, y2: y + 25 });
+  const boxes = [box('PROVINSI CONTOH', 200, 250, 460), box('NIK', 40, 310, 95), box('STRUK', 800, 300, 900)];
+  const c = cardBox(boxes, 1100);
+  assert.ok(c.x >= 0 && c.x <= 40 && c.x + c.w >= 600 && c.x + c.w < 800);
+  assert.ok(c.y <= 250 && c.y + c.h >= 650);
+  assert.equal(cardBox(boxes, 700), null);
+  assert.equal(cardBox([box('NIK', 40, 310, 95)], 1100), null);
 });
