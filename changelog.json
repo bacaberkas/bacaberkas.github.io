@@ -1,4 +1,7 @@
 [
+  {"versi": 32, "tanggal": "23 Des 2026", "judul": "Tombol Mulai baru",
+   "berhasil": ["Bisa membaca folder atau file lain tanpa memuat ulang halaman"],
+   "belum": []},
   {"versi": 31, "tanggal": "22 Des 2026", "judul": "Perbaikan bug dan perapian",
    "berhasil": ["Peringatan NIK meragukan hilang setelah NIK diketik ulang", "File yang sama bisa dipilih lagi", "Sumber baru tidak bisa dipilih saat masih membaca", "Mesin baca dicoba muat ulang bila sempat gagal", "Gagal menyalin sekarang diberi tahu"],
    "belum": ["Untuk membaca folder lain tanpa Lanjut, halaman masih harus dimuat ulang"]},

@@ -51,6 +51,7 @@ let all = [], first = 1, taken = 0, failed = [], stop = false;
 function setBusy(value) {
   busy = value;
   $('files').disabled = $('from').disabled = value;
+  if (value) $('reset').hidden = true;
   $('open').disabled = value || !canOpenPublic;
   $('drive').disabled = value || !canLogin;
 }
@@ -117,13 +118,14 @@ function view(name) {
 
 function updateHeader() {
   const done = records.filter((r) => r.checked).length;
-  $('progress').textContent = `${done}/${records.length} dicek`;
+  $('progress').textContent = records.length ? `${done}/${records.length} dicek` : '';
   const r = records[current];
   if (r) {
     $('title').textContent = `${r.bill} ${r.namaTamu} (${current + 1}/${records.length})`;
     $('next').disabled = current >= records.length - 1;
   }
   $('showResults').hidden = !records.length;
+  $('reset').hidden = busy || !records.length;
 }
 
 function showPage(n) {
@@ -238,6 +240,22 @@ $('download').onclick = () => {
   const url = URL.createObjectURL(xlsx([HEAD, ...rows()]));
   Object.assign(document.createElement('a'), { href: url, download: `data-tamu-${first}-${first + taken - 1}.xlsx` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+// Buang hasil sesi ini dari memori dan kembali ke halaman awal.
+$('reset').onclick = () => {
+  if (!confirm('Sudah Download Excel? Hasil sesi ini akan dihapus.')) return;
+  records.forEach((r) => release(r.pages));
+  records = []; all = []; failed = []; current = 0;
+  $('from').value = 1;
+  $('folder').value = $('title').textContent = $('error').textContent = '';
+  $('fields').replaceChildren();
+  $('pages').replaceChildren();
+  $('table').replaceChildren();
+  $('page').removeAttribute('src');
+  $('summary').hidden = true;
+  view('start');
+  updateHeader();
 };
 
 $('files').onchange = (e) => {
