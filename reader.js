@@ -1,9 +1,7 @@
 // Satu PDF -> satu baris data tamu: render tiap halaman, OCR, lalu uraikan. Semua di memori.
-import * as pdfjs from './vendor/pdf.min.mjs';
 import { pageType, ktpScore, buildRecord } from './parser.js';
 import { read, nikCrop, addressCrop, rereadLines } from './ocr.js';
 
-pdfjs.GlobalWorkerOptions.workerSrc = './vendor/pdf.worker.min.mjs';
 
 // Daftar nama wilayah untuk mengoreksi salah baca; tanpa berkas ini program tetap jalan.
 const wilayah = fetch('vendor/wilayah.json').then((r) => r.json()).then((j) => j.data).catch(() => null);
@@ -71,6 +69,8 @@ async function readKtpExtras(canvas, boxes) {
 
 // onPage(nomor, jumlah) dipanggil sebelum tiap halaman; lempar error di situ untuk berhenti.
 export async function readPdf(name, bytes, onPage) {
+  const pdfjs = await import('./vendor/pdf.min.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = './vendor/pdf.worker.min.mjs';
   const task = pdfjs.getDocument({ data: bytes, isEvalSupported: false });
   const pages = [];
   try {

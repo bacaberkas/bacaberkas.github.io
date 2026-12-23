@@ -44,7 +44,7 @@
   <div id="newsList"></div>
 </dialog>
 
-<section id="start">
+<main id="start">
   <p>Data hanya ada selama tab ini terbuka. Tidak ada yang disimpan.</p>
   <p>Maksimal 100 PDF per sesi (urut nama). Setelah selesai, Download Excel lalu lanjut ke 100 berikutnya.</p>
   <label>Mulai dari file ke-
@@ -55,15 +55,16 @@
   </label>
   <button id="open" class="primary">Baca folder</button>
   <button id="drive">Folder tertutup? Login Google</button>
-  <p>Atau pilih file PDF dari komputer:</p>
-  <input id="files" type="file" accept="application/pdf" multiple>
+  <label>Atau pilih file PDF dari komputer:
+    <input id="files" type="file" accept="application/pdf" multiple>
+  </label>
   <p id="error" role="alert"></p>
   <h2>Tanya jawab</h2>
   <details><summary>Apakah data tamu disimpan?</summary><p>Tidak. PDF dibaca di browser Anda dan hasilnya hilang saat tab ditutup. Halaman ini hanya mengingat nomor versi update yang sudah Anda baca.</p></details>
   <details><summary>File apa yang bisa dibaca?</summary><p>PDF hasil scan yang berisi KTP, paspor, atau SIM, serta voucher pemesanan.</p></details>
   <details><summary>Apakah hasilnya pasti benar?</summary><p>Tidak. Foto yang buram atau tertutup bisa salah terbaca. Cocokkan NIK, nama, dan alamat dengan gambar sebelum dipakai.</p></details>
   <details><summary>Kenapa folder Drive saya gagal dibaca?</summary><p>Pastikan aksesnya "Siapa saja yang memiliki link", atau pakai Login Google. Google juga bisa menolak sementara bila unduhan terlalu banyak; pilih PDF dari komputer sebagai gantinya.</p></details>
-</section>
+</main>
 
 <main id="review" hidden>
   <section class="doc" aria-label="Dokumen">

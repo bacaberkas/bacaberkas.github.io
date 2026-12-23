@@ -1,4 +1,7 @@
 [
+  {"versi": 36, "tanggal": "23 Des 2026", "judul": "Halaman awal lebih ringan",
+   "berhasil": ["Mesin baca baru diunduh saat mulai membaca", "Label dan struktur halaman diperbaiki untuk pembaca layar"],
+   "belum": ["File pertama perlu waktu untuk mengunduh mesin baca"]},
   {"versi": 35, "tanggal": "23 Des 2026", "judul": "Tanya jawab dan gambar pratinjau",
    "berhasil": ["Tanya jawab singkat di halaman awal", "Gambar pratinjau saat link dibagikan"],
    "belum": []},

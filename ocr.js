@@ -1,6 +1,4 @@
 // PaddleOCR berjalan di browser (worker terpisah). Model dan mesin dimuat dari folder program.
-import { PaddleOCR } from './vendor/paddle/paddle.mjs';
-
 const url = (p) => new URL(`./vendor/paddle/${p}`, import.meta.url).href;
 
 // Worker dibuat dari blob: supaya ikut terkunci oleh aturan keamanan (CSP) halaman.
@@ -10,7 +8,8 @@ let engine;
 // Kartu grafis (WebGPU) jauh lebih cepat; tanpa itu memakai prosesor.
 export const useGpu = Boolean(await navigator.gpu?.requestAdapter().catch(() => null));
 
-const create = (backend) => PaddleOCR.create({
+// Mesinnya besar (10 MB), jadi baru diunduh saat pertama kali membaca.
+const create = async (backend) => (await import('./vendor/paddle/paddle.mjs')).PaddleOCR.create({
   textDetectionModelName: 'PP-OCRv6_small_det',
   textDetectionModelAsset: { url: url('det.tar') },
   textRecognitionModelName: 'PP-OCRv6_small_rec',
