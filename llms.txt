@@ -1,0 +1,5 @@
+# Cek Data Tamu
+
+> Baca data tamu (NIK, nama, alamat, ID pemesanan) dari PDF langsung di browser. Tidak ada data yang disimpan.
+
+- [Aplikasi](https://bacaberkas.github.io/): pilih PDF atau tempel link folder Google Drive, cek hasilnya, lalu unduh Excel.

@@ -1,4 +1,7 @@
 [
+  {"versi": 34, "tanggal": "23 Des 2026", "judul": "Info situs untuk mesin pencari",
+   "berhasil": ["Deskripsi halaman, pratinjau saat link dibagikan, robots.txt, sitemap, dan llms.txt"],
+   "belum": []},
   {"versi": 33, "tanggal": "23 Des 2026", "judul": "Berhenti saat Drive menolak",
    "berhasil": ["Pembacaan berhenti setelah 3 unduhan Drive ditolak berturut-turut, disertai penyebab dan cara lain"],
    "belum": ["Blokir sementara dari Google tetap harus ditunggu"]},
