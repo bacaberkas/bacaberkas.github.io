@@ -1,4 +1,7 @@
 [
+  {"versi": 40, "tanggal": "23 Des 2026", "judul": "Mode gelap dan tampilan dirapikan",
+   "berhasil": ["Mode gelap mengikuti perangkat, bisa diganti lewat tombol di atas", "Halaman awal, halaman cek, dan tabel hasil dirapikan", "Baris yang perlu dicek diberi warna di tabel hasil"],
+   "belum": []},
   {"versi": 39, "tanggal": "23 Des 2026", "judul": "Potongan foto nama dan awalan JL",
    "berhasil": ["Potongan foto nama tampil di atas kolom Nama", "Awalan JL yang terbaca salah diperbaiki", "Potongan alamat tidak lagi memotong baris jalan"],
    "belum": ["Garis miring pada nomor rumah masih bisa salah terbaca"]},

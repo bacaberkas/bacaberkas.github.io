@@ -1,5 +1,5 @@
 // Data tamu hanya hidup di variabel memori; tidak ada IndexedDB atau server.
-// Satu-satunya yang diingat browser: nomor update terakhir yang sudah dibaca.
+// Yang diingat browser hanya pilihan tema (theme.js) dan nomor update terakhir yang sudah dibaca.
 import { findIdPage, warnings, status, reviewGroup } from './parser.js';
 import { readPdf, release } from './reader.js';
 import { folderId, listFolder, login, canOpenPublic, canLogin } from './drive.js';
@@ -216,6 +216,7 @@ function showResults() {
     if (only && reviewGroup(records[i]) !== only) return [];
     const row = tr(cells, 'td');
     row.tabIndex = 0;
+    row.className = reviewGroup(records[i]);
     row.onclick = () => show(i);
     row.onkeydown = (e) => { if (e.key === 'Enter') show(i); };
     return [row];
