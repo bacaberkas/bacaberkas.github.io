@@ -211,3 +211,32 @@ test('Nama jalan: JL yang hilang diambil dari bacaan lain yang mirip', () => {
   assert.equal(alamat('Alamat L IKAN KENANGA 5'), 'JL. IKAN KENANGA 5');
   assert.equal(alamat('Alamat LINGKUNGAN MAWAR', { jalanBaris: 'JL. KENANGA 5' }), 'LINGKUNGAN MAWAR');
 });
+
+const tamu = (folio, nama, extra = {}) => buildRecord('1 X.pdf', [
+  { type: 'folio', text: `Guest Name : ${folio}` },
+  { type: 'ktp', text: `NIK : 9901015708900001\nNama : ${nama}\nTempat/Tgl Lahir : FIKTIF, 17-08-1990`, ...extra },
+]);
+
+test('kata nama dikoreksi dari folio: satu huruf salah dan kata yang menempel', () => {
+  const r = tamu('MRS. AJENG PUTRI NAWANG', 'AUENG PUTRINAWANG CONTOH,');
+  assert.equal(r.nama, 'AJENG PUTRI NAWANG CONTOH');
+  assert.ok(r.namaRagu);
+  assert.ok(warnings(r).some((w) => w.startsWith('Nama meragukan')));
+});
+
+test('kata yang jauh berbeda atau pendek tidak diganti', () => {
+  const r = tamu('MR. BUDI SANTOSA', 'BUDE HARTONO');
+  assert.equal(r.nama, 'BUDI HARTONO');
+  assert.equal(tamu('MR. ADI WIRA', 'ADE HARTONO').nama, 'ADE HARTONO');
+  assert.equal(tamu('MR. SLAMET', 'BUDI HARTONO').namaRagu, false);
+});
+
+test('gelar di baris kedua ikut terbaca', () => {
+  const r = buildRecord('1 X.pdf', [{ type: 'ktp', text: 'NIK : 9901015708900001\nNama : SITI CONTOH LESTARI,\nS.Psi\nTempat/Tgl Lahir : FIKTIF, 17-08-1990' }]);
+  assert.equal(r.nama, 'SITI CONTOH LESTARI S.Psi');
+});
+
+test('dua bacaan nama yang berbeda ditandai meragukan', () => {
+  const r = tamu('MR. SLAMET', 'BUDI HARTONO', { namaBaris: ': BUDI HARTOMO' });
+  assert.ok(r.namaRagu);
+});

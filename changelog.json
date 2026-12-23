@@ -1,4 +1,7 @@
 [
+  {"versi": 44, "tanggal": "23 Des 2026", "judul": "Nama dicocokkan dengan folio",
+   "berhasil": ["Kata pada nama yang salah satu huruf atau menempel diperbaiki dari nama di folio, lalu ditandai untuk dicek", "Gelar di baris kedua nama ikut terbaca", "Nama yang bacaannya tidak konsisten ditandai cek manual"],
+   "belum": ["Foto KTP yang buram masih bisa salah tanpa tanda"]},
   {"versi": 41, "tanggal": "23 Des 2026", "judul": "Pilih jumlah file yang dibaca",
    "berhasil": ["Bisa memilih membaca 10, 20, 50, atau 100 file sekali jalan"],
    "belum": []},

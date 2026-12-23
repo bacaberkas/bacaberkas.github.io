@@ -95,7 +95,8 @@ const secondLine = (text) => {
   const lines = text.split('\n');
   const i = lines.findIndex((l) => /^\W*Temp/i.test(l));
   const l = lines[i - 1]?.trim() ?? '';
-  return i > 1 && /^[A-Z][A-Z .,'’]{3,}$/.test(l) && /^\W*Nam|^\s*:/i.test(lines[i - 2]) ? l : '';
+  // Baris lanjutan berupa huruf besar, atau gelar seperti S.Psi / M.Pd.
+  return i > 1 && (/^[A-Z][A-Z .,'’]{3,}$/.test(l) || /^(?:[A-Z]{1,2}\.\s?[A-Z][A-Za-z]{0,4}\.?,?\s*)+$/.test(l)) && /^\W*Nam|^\s*:/i.test(lines[i - 2]) ? l : '';
 };
 
 // OCR kadang membaca tanda hubung pertama sebagai spasi.
@@ -247,7 +248,11 @@ function readKtp(page, wilayah) {
   for (const f of ['jalan', 'rt', 'kel', 'kec', 'kota', 'prov']) k[f] = pick(reads.map((r) => r[f]));
   // Baris yang dibaca ulang sendirian mempertahankan spasinya.
   const baris = (s = '') => s.replace(/^[^:]*:|^[^A-Z0-9]+/, '').trim();
-  if (baris(page.namaBaris) && !/PROVINSI|KABUPATEN/.test(page.namaBaris)) k.nama = baris(page.namaBaris);
+  let namaRagu = false;
+  if (baris(page.namaBaris) && !/PROVINSI|KABUPATEN/.test(page.namaBaris)) {
+    namaRagu = Boolean(k.nama) && letters(k.nama) !== letters(baris(page.namaBaris));
+    k.nama = baris(page.namaBaris);
+  }
   const jalan = spaceStreet(baris(page.jalanBaris).replace(/^J[UI]?L\b\.?\s*/i, 'JL. '));
   const [lama, baru] = [bare(k.jalan), bare(jalan)];
   if (jalan && (!lama || (lama === baru && spaces(jalan) >= spaces(k.jalan)) || lostLetters(lama, baru) || lostLetters(baru, lama))) k.jalan = jalan;
@@ -280,7 +285,7 @@ function readKtp(page, wilayah) {
     const d = dates.find((x) => !checkNik(n, x, k.jk).length);
     if (d) { nik = n; k.tglLahir = d; ragu = false; break; }
   }
-  return { ...k, nik, ragu };
+  return { ...k, nik, ragu, namaRagu };
 }
 
 // Ejaan dari folio dipakai hanya bila isinya sama (beda paling banyak 2 huruf), bukan versi singkatnya.
@@ -290,6 +295,20 @@ export const tidyName = (nama, namaTamu) => {
   return !/['’]/.test(nama) && b.length > 5 && Math.abs(a.length - b.length) < 3 && distance(a, b) <= 2 ? namaTamu.toUpperCase() : nama;
 };
 
+// Perbaiki per kata dari folio: satu huruf salah pada kata yang sama panjang, atau dua kata yang menempel.
+// Folio diketik manual dan bisa salah juga, jadi setiap penggantian ditandai untuk dicek.
+export function fixWords(nama, namaTamu) {
+  const folio = namaTamu.toUpperCase().split(/[^A-Z]+/).filter(Boolean);
+  return nama.replace(/[A-Z]{4,}/g, (word) => {
+    if (folio.includes(word)) return word;
+    for (let i = 0; i + 1 < folio.length; i++) {
+      const [a, b] = [folio[i], folio[i + 1]];
+      if (a.length > 2 && b.length > 2 && distance(word, a + b) <= 1) return `${a} ${b}`;
+    }
+    return folio.find((f) => f.length === word.length && distance(word, f) === 1) ?? word;
+  });
+}
+
 // pages: [{type, text, alts?, nikFoto?, namaBaris?, jalanBaris?}] -> satu baris data tamu
 export function buildRecord(fileName, pages, wilayah) {
   const all = (t) => pages.filter((p) => p.type === t).map((p) => p.text).join('\n');
@@ -298,13 +317,16 @@ export function buildRecord(fileName, pages, wilayah) {
   const idPage = findIdPage(pages);
   const id = !idPage ? {} : idPage.type === 'ktp' ? readKtp(idPage, wilayah) : idPage.type === 'sim' ? parseSim(idPage.text) : parsePassport(idPage.text);
   const namaTamu = folio.namaTamu || fileName.replace(/\.pdf$/i, '').replace(/^\d+[.\s]*/, '').trim();
+  const rapi = tidyName(id.nama ?? '', namaTamu);
+  const nama = fixWords(rapi, namaTamu);
   return {
     file: fileName,
     bill: folio.bill || fileName.match(/^\d+/)?.[0] || '',
     namaTamu,
     jenis: idPage?.type ?? '',
     nik: id.nik ?? '',
-    nama: tidyName(id.nama ?? '', namaTamu),
+    nama,
+    namaRagu: nama !== rapi || Boolean(id.namaRagu && rapi === id.nama),
     tglLahir: id.tglLahir ?? '',
     jk: id.jk ?? '',
     alamat: id.alamat ?? '',
@@ -331,6 +353,7 @@ export function warnings(r) {
   if (r.jenis === 'paspor' || r.jenis === 'sim') out.push(...r.mrzWarn);
   if (r.nama && r.namaTamu && !sameName(r.nama, r.namaTamu)) out.push(`Nama di dokumen beda dengan tamu "${r.namaTamu}"`);
   if (!r.nama) out.push('Nama tidak terbaca');
+  else if (r.namaRagu && !r.checked) out.push('Nama meragukan: cocokkan dengan foto');
   if (!r.idPesan) out.push('ID pemesanan tidak terbaca');
   return out;
 }
@@ -340,7 +363,7 @@ export function reviewGroup(r) {
   if (!r.jenis) return 'tanpa';
   if (r.checked) return 'aman';
   const ktpRagu = r.jenis === 'ktp' && (checkNik(r.nik, r.tglLahir, r.jk).length || r.alamat.split(', ').length < 7);
-  return !r.nik || r.nikRagu || !r.nama || ktpRagu ? 'perlu' : 'aman';
+  return !r.nik || r.nikRagu || !r.nama || r.namaRagu || ktpRagu ? 'perlu' : 'aman';
 }
 
 export const status = (r) => [r.checked ? 'Sudah dicek' : 'Belum dicek', ...warnings(r)].join('; ');

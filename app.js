@@ -178,6 +178,7 @@ function show(i) {
       r[key] = input.value.trim(); r.checked = false;
       // NIK yang sudah diketik ulang tidak lagi dianggap meragukan.
       if (key === 'nik') r.nikRagu = false;
+      if (key === 'nama') r.namaRagu = false;
       showWarnings(); updateHeader();
     };
     const copy = Object.assign(document.createElement('button'), { textContent: 'Copy', onclick: async () => { copy.textContent = await toClipboard(input.value) ? 'Tersalin' : 'Gagal'; } });
