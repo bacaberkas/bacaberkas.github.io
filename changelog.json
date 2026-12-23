@@ -1,4 +1,7 @@
 [
+  {"versi": 33, "tanggal": "23 Des 2026", "judul": "Berhenti saat Drive menolak",
+   "berhasil": ["Pembacaan berhenti setelah 3 unduhan Drive ditolak berturut-turut, disertai penyebab dan cara lain"],
+   "belum": ["Blokir sementara dari Google tetap harus ditunggu"]},
   {"versi": 32, "tanggal": "23 Des 2026", "judul": "Tombol Mulai baru",
    "berhasil": ["Bisa membaca folder atau file lain tanpa memuat ulang halaman"],
    "belum": []},

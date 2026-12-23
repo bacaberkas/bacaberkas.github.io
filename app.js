@@ -43,6 +43,7 @@ function stopLoading() {
 }
 
 const MAX_FILES = 100; // per sesi, supaya browser tidak berat
+const MAX_REFUSED = 3;
 
 // sources: [{name, load: () => Promise<ArrayBuffer>}]
 let all = [], first = 1, taken = 0, failed = [], stop = false;
@@ -70,13 +71,16 @@ async function readBatch(sources, from = Math.max(1, Math.floor(+$('from').value
   $('error').textContent = '';
   $('summary').hidden = true;
   const loading = startLoading(batch.length);
+  let refused = 0, blocked = false; // unduhan Drive yang gagal berturut-turut
   for (const [i, s] of batch.entries()) {
     Object.assign(loading.state, { file: i, page: 0 });
     if (i) loading.fileDone();
     const report = (t) => { $('step').textContent = `Membaca file ke-${from + i} (${i + 1} dari ${batch.length}), ${t}`; };
     report('mengambil file');
     try {
-      records.push(await readPdf(s.name, await s.load(), (n, total) => {
+      const bytes = await s.load().catch((e) => { if (s.remote) refused++; throw e; });
+      refused = 0;
+      records.push(await readPdf(s.name, bytes, (n, total) => {
         if (stop) throw new Error('dihentikan');
         Object.assign(loading.state, { page: n - 1, pages: total });
         report(`halaman ${n}/${total}`);
@@ -87,18 +91,26 @@ async function readBatch(sources, from = Math.max(1, Math.floor(+$('from').value
     } catch (e) {
       if (!stop) { console.error(e); failed.push(s.name); }
     }
+    if (refused === MAX_REFUSED) {
+      // Yang baru ditolak tidak dihitung, supaya tombol Lanjut mengulanginya.
+      failed.splice(-refused);
+      taken = records.length + failed.length;
+      blocked = true;
+      break;
+    }
     if (stop) { taken = records.length + failed.length; break; }
   }
   setBusy(false);
   stopLoading();
   updateHeader();
-  showSummary();
+  showSummary(blocked);
 }
 
-function showSummary() {
+function showSummary(blocked) {
   const next = first + taken;
   $('summaryText').textContent = [
     stop && 'Dihentikan.',
+    blocked && `Dihentikan: Google Drive menolak ${MAX_REFUSED} unduhan berturut-turut, biasanya karena terlalu banyak unduhan dari jaringan ini. Coba lagi beberapa jam lagi, atau unduh folder dari Drive lalu pilih PDF-nya lewat tombol pilih file.`,
     taken ? `File ke-${first} sampai ${next - 1} dari ${all.length}: ${records.length} berhasil dibaca.` : 'Belum ada file yang selesai dibaca.',
     failed.length && `${failed.length} gagal: ${failed.join(', ')}.`,
   ].filter(Boolean).join(' ');

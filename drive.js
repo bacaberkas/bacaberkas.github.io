@@ -24,7 +24,7 @@ export async function listFolder(id, token = '') {
     pageToken = json.nextPageToken ?? '';
   } while (pageToken);
   if (!files.length) throw new Error(token ? 'Tidak ada PDF di folder itu.' : 'Tidak ada PDF, atau folder tidak publik. Coba login Google.');
-  return files.map((f) => ({ name: f.name, load: async () => (await request(`files/${f.id}?alt=media&supportsAllDrives=true`, token)).arrayBuffer() }));
+  return files.map((f) => ({ name: f.name, remote: true, load: async () => (await request(`files/${f.id}?alt=media&supportsAllDrives=true`, token)).arrayBuffer() }));
 }
 
 export function login() {
