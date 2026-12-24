@@ -376,4 +376,4 @@ export function reviewGroup(r) {
   return !r.nik || r.nikRagu || !r.nama || r.namaRagu || ktpRagu ? 'perlu' : 'aman';
 }
 
-export const status = (r) => [r.checked ? 'Sudah dicek' : 'Belum dicek', ...warnings(r)].join('; ');
+export const status = (r, terjemah = (s) => s) => [r.checked ? 'Sudah dicek' : 'Belum dicek', ...warnings(r)].map(terjemah).join('; ');

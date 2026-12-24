@@ -1,4 +1,7 @@
 [
+  {"versi": 46, "tanggal": "24 Des 2026", "judul": "Nama baru dan bahasa Inggris",
+   "berhasil": ["Cek Data Tamu sekarang bernama Baca Berkas", "Tampilan bisa diganti ke bahasa Inggris lewat tombol ID / EN di atas, termasuk judul kolom di Excel"],
+   "belum": ["Riwayat update masih berbahasa Indonesia"]},
   {"versi": 45, "tanggal": "23 Des 2026", "judul": "Alamat dua baris",
    "berhasil": ["Alamat KTP yang terpotong menjadi dua baris dibaca keduanya", "Potongan foto alamat memuat baris pertama secara utuh"],
    "belum": ["Belum dicoba pada foto KTP asli dengan alamat dua baris"]},

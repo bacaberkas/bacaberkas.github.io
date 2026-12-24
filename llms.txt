@@ -1,4 +1,4 @@
-# Cek Data Tamu
+# Baca Berkas
 
 > Baca data tamu (NIK, nama, alamat, ID pemesanan) dari PDF langsung di browser. Tidak ada data yang disimpan.
 

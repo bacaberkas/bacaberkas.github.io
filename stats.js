@@ -5,7 +5,7 @@ const WEBSITE = 'b1f47031-a896-4048-bb8c-b85f4dea3a19';
 
 const BUTTONS = {
   open: 'baca_folder', drive: 'login_google', showResults: 'lihat_hasil', reset: 'mulai_baru', stop: 'stop', more: 'lanjut_file',
-  check: 'sudah_dicek', copyAll: 'copy_semua', download: 'download_excel', theme: 'ganti_tema', newsButton: 'riwayat_update',
+  check: 'sudah_dicek', copyAll: 'copy_semua', download: 'download_excel', theme: 'ganti_tema', lang: 'ganti_bahasa', newsButton: 'riwayat_update',
 };
 const FIELDS = ['nik', 'nama', 'alamat', 'idPesan'];
 
@@ -21,7 +21,7 @@ export function buttonName(target) {
 export function track(name, data = {}) {
   if (globalThis.location?.hostname !== 'bacaberkas.github.io') return;
   const numbers = Object.fromEntries(Object.entries(data).filter(([, v]) => Number.isFinite(v)));
-  const payload = { website: WEBSITE, hostname: location.hostname, url: '/', title: 'Cek Data Tamu', screen: `${screen.width}x${screen.height}`, language: globalThis.navigator?.language, name, data: numbers };
+  const payload = { website: WEBSITE, hostname: location.hostname, url: '/', title: 'Baca Berkas', screen: `${screen.width}x${screen.height}`, language: globalThis.navigator?.language, name, data: numbers };
   // Gagal kirim (offline, pemblokir iklan) diabaikan; aplikasi tetap jalan.
   fetch(ENDPOINT, { method: 'POST', keepalive: true, credentials: 'omit', referrerPolicy: 'origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'event', payload }) })?.catch(() => {});
 }

@@ -1,11 +1,12 @@
 // Data tamu hanya hidup di variabel memori; tidak ada IndexedDB atau server.
-// Yang diingat browser hanya pilihan tema (theme.js) dan nomor update terakhir yang sudah dibaca.
+// Yang diingat browser hanya pilihan tema (theme.js), bahasa (i18n.js), dan nomor update terakhir yang sudah dibaca.
 import { findIdPage, warnings, status, reviewGroup } from './parser.js';
 import { readPdf, release } from './reader.js';
 import { folderId, listFolder, login, canOpenPublic, canLogin } from './drive.js';
 import { xlsx } from './xlsx.js';
 import { useGpu } from './ocr.js';
 import { track } from './stats.js';
+import { t, tWarning } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const FIELDS = [['nik', 'NIK / No. Paspor / No. SIM'], ['nama', 'Nama'], ['alamat', 'Alamat'], ['idPesan', 'ID Pemesanan']];
@@ -16,7 +17,7 @@ let timer;
 let perFile = useGpu ? 22000 : 120000; // tebakan awal; setelah file pertama mengikuti hasil nyata
 const duration = (ms) => {
   const s = Math.max(1, Math.round(ms / 1000));
-  return s < 60 ? `${s} detik` : `${Math.floor(s / 60)} menit ${s % 60} detik`;
+  return s < 60 ? t('{n} detik', { n: s }) : t('{m} menit {n} detik', { m: Math.floor(s / 60), n: s % 60 });
 };
 function startLoading(total) {
   const state = { file: 0, page: 0, pages: 4 };
@@ -25,7 +26,7 @@ function startLoading(total) {
   const tick = () => {
     const left = end - (performance.now() - start);
     $('bar').value = (state.file + state.page / state.pages) / total;
-    $('eta').textContent = left > 1000 ? `· sisa sekitar ${duration(left)}` : '· sisa beberapa detik';
+    $('eta').textContent = left > 1000 ? t('· sisa sekitar {waktu}', { waktu: duration(left) }) : t('· sisa beberapa detik');
   };
   const fileDone = () => {
     const elapsed = performance.now() - start;
@@ -46,7 +47,7 @@ function stopLoading() {
 const MAX_REFUSED = 3;
 
 // sources: [{name, load: () => Promise<ArrayBuffer>}]
-let all = [], first = 1, taken = 0, failed = [], stop = false;
+let all = [], first = 1, taken = 0, failed = [], stop = false, refusedByDrive = false;
 
 // Selama membaca, sumber baru tidak bisa dipilih.
 function setBusy(value) {
@@ -60,7 +61,7 @@ function setBusy(value) {
 async function readBatch(sources, from = Math.max(1, Math.floor(+$('from').value) || 1)) {
   if (busy || !sources.length) return;
   const batch = sources.slice(from - 1, from - 1 + +$('count').value);
-  if (!batch.length) { $('error').textContent = `Hanya ada ${sources.length} file, tidak bisa mulai dari file ke-${from}.`; return; }
+  if (!batch.length) { $('error').textContent = t('Hanya ada {n} file, tidak bisa mulai dari file ke-{dari}.', { n: sources.length, dari: from }); return; }
   setBusy(true);
   stop = false;
   $('stop').disabled = false;
@@ -76,15 +77,15 @@ async function readBatch(sources, from = Math.max(1, Math.floor(+$('from').value
   for (const [i, s] of batch.entries()) {
     Object.assign(loading.state, { file: i, page: 0 });
     if (i) loading.fileDone();
-    const report = (t) => { $('step').textContent = `Membaca file ke-${from + i} (${i + 1} dari ${batch.length}), ${t}`; };
-    report('mengambil file');
+    const report = (tahap) => { $('step').textContent = t('Membaca file ke-{file} ({n} dari {total}), {tahap}', { file: from + i, n: i + 1, total: batch.length, tahap }); };
+    report(t('mengambil file'));
     try {
       const bytes = await s.load().catch((e) => { if (s.remote) refused++; throw e; });
       refused = 0;
       const record = await readPdf(s.name, bytes, (n, total) => {
         if (stop) throw new Error('dihentikan');
         Object.assign(loading.state, { page: n - 1, pages: total });
-        report(`halaman ${n}/${total}`);
+        report(t('halaman {n}/{total}', { n, total }));
         loading.tick();
       });
       records.push({ ...record, folder: s.folder });
@@ -105,25 +106,26 @@ async function readBatch(sources, from = Math.max(1, Math.floor(+$('from').value
   setBusy(false);
   stopLoading();
   updateHeader();
-  showSummary(blocked);
+  refusedByDrive = blocked;
+  showSummary();
   track('selesai_baca', { diminta: +$('count').value, berhasil: records.length, gagal: failed.length, detik: Math.round((performance.now() - started) / 1000) });
 }
 
-function showSummary(blocked) {
+function showSummary() {
   const next = first + taken;
   $('summaryText').textContent = [
-    stop && 'Dihentikan.',
-    blocked && `Dihentikan: Google Drive menolak ${MAX_REFUSED} unduhan berturut-turut, biasanya karena terlalu banyak unduhan dari jaringan ini. Coba lagi beberapa jam lagi, atau unduh folder dari Drive lalu pilih PDF-nya lewat tombol pilih file.`,
-    taken ? `File ke-${first} sampai ${next - 1} dari ${all.length}: ${records.length} berhasil dibaca.` : 'Belum ada file yang selesai dibaca.',
-    failed.length && `${failed.length} gagal: ${failed.join(', ')}.`,
+    stop && t('Dihentikan.'),
+    refusedByDrive && t('Dihentikan: Google Drive menolak {n} unduhan berturut-turut, biasanya karena terlalu banyak unduhan dari jaringan ini. Coba lagi beberapa jam lagi, atau unduh folder dari Drive lalu pilih PDF-nya lewat tombol pilih file.', { n: MAX_REFUSED }),
+    taken ? t('File ke-{dari} sampai {sampai} dari {total}: {n} berhasil dibaca.', { dari: first, sampai: next - 1, total: all.length, n: records.length }) : t('Belum ada file yang selesai dibaca.'),
+    failed.length && t('{n} gagal: {daftar}.', { n: failed.length, daftar: failed.join(', ') }),
   ].filter(Boolean).join(' ');
   $('more').hidden = next > all.length;
-  $('more').textContent = `Lanjut file ${next}–${Math.min(next + +$('count').value - 1, all.length)}`;
+  $('more').textContent = t('Lanjut file {dari}–{sampai}', { dari: next, sampai: Math.min(next + +$('count').value - 1, all.length) });
   $('summary').hidden = false;
 }
-$('stop').onclick = () => { stop = true; $('stop').disabled = true; $('step').textContent = 'Menghentikan…'; };
+$('stop').onclick = () => { stop = true; $('stop').disabled = true; $('step').textContent = t('Menghentikan…'); };
 $('more').onclick = () => {
-  if (records.length && !confirm('Sudah Download Excel? Hasil sesi ini akan dihapus dari layar.')) return;
+  if (records.length && !confirm(t('Sudah Download Excel? Hasil sesi ini akan dihapus dari layar.'))) return;
   readBatch(all, first + taken);
 };
 
@@ -133,10 +135,10 @@ function view(name) {
 
 function updateHeader() {
   const done = records.filter((r) => r.checked).length;
-  $('progress').textContent = records.length ? `${done}/${records.length} dicek` : '';
+  $('progress').textContent = records.length ? t('{done}/{total} dicek', { done, total: records.length }) : '';
   const r = records[current];
   if (r) {
-    $('title').textContent = `${r.bill} ${r.namaTamu} (${current + 1}/${records.length})${r.folder ? ` · folder ${r.folder}` : ''}`;
+    $('title').textContent = `${r.bill} ${r.namaTamu} (${current + 1}/${records.length})${r.folder ? ` · ${t('folder {nama}', { nama: r.folder })}` : ''}`;
     $('next').disabled = current >= records.length - 1;
   }
   $('showResults').hidden = !records.length;
@@ -154,7 +156,7 @@ function showPage(n) {
 }
 
 function showWarnings() {
-  $('warnings').replaceChildren(...warnings(records[current]).map((w) => Object.assign(document.createElement('li'), { textContent: w })));
+  $('warnings').replaceChildren(...warnings(records[current]).map((w) => Object.assign(document.createElement('li'), { textContent: tWarning(w) })));
 }
 
 function show(i) {
@@ -163,14 +165,14 @@ function show(i) {
   view('review');
   $('pages').replaceChildren(...r.pages.map((p, n) => {
     const b = document.createElement('button');
-    b.textContent = `${n + 1}. ${p.type}`;
+    b.textContent = `${n + 1}. ${t(p.type)}`;
     b.onclick = () => showPage(n);
     return b;
   }));
   $('fields').replaceChildren(...FIELDS.map(([key, label]) => {
     const box = document.createElement('div');
     box.className = 'field';
-    const l = Object.assign(document.createElement('label'), { textContent: label, htmlFor: key });
+    const l = Object.assign(document.createElement('label'), { textContent: t(label), htmlFor: key });
     const input = document.createElement(key === 'alamat' ? 'textarea' : 'input');
     if (key === 'alamat') input.rows = 4;
     Object.assign(input, { id: key, value: r[key], autocomplete: 'off', spellcheck: false });
@@ -181,11 +183,11 @@ function show(i) {
       if (key === 'nama') r.namaRagu = false;
       showWarnings(); updateHeader();
     };
-    const copy = Object.assign(document.createElement('button'), { textContent: 'Copy', onclick: async () => { copy.textContent = await toClipboard(input.value) ? 'Tersalin' : 'Gagal'; } });
+    const copy = Object.assign(document.createElement('button'), { textContent: 'Copy', onclick: async () => { copy.textContent = await toClipboard(input.value) ? t('Tersalin') : t('Gagal'); } });
     box.append(l);
-    if (key === 'nama' && r.namaFoto) box.append(Object.assign(document.createElement('img'), { src: r.namaFoto, alt: 'Potongan foto nama', className: 'nik-foto' }));
-    if (key === 'nik' && r.nikFoto) box.append(Object.assign(document.createElement('img'), { src: r.nikFoto, alt: 'Potongan foto NIK', className: 'nik-foto' }));
-    if (key === 'alamat' && r.alamatFoto) box.append(Object.assign(document.createElement('img'), { src: r.alamatFoto, alt: 'Potongan foto alamat', className: 'nik-foto' }));
+    if (key === 'nama' && r.namaFoto) box.append(Object.assign(document.createElement('img'), { src: r.namaFoto, alt: t('Potongan foto nama'), className: 'nik-foto' }));
+    if (key === 'nik' && r.nikFoto) box.append(Object.assign(document.createElement('img'), { src: r.nikFoto, alt: t('Potongan foto NIK'), className: 'nik-foto' }));
+    if (key === 'alamat' && r.alamatFoto) box.append(Object.assign(document.createElement('img'), { src: r.alamatFoto, alt: t('Potongan foto alamat'), className: 'nik-foto' }));
     box.append(input, copy);
     return box;
   }));
@@ -199,9 +201,9 @@ function show(i) {
 // Browser bisa menolak menyalin (mis. tab tidak aktif); laporkan hasilnya.
 const toClipboard = (text) => navigator.clipboard.writeText(text).then(() => true, () => false);
 
-const HEAD = ['No Bill', 'Nama Tamu', 'NIK / No Paspor', 'Nama', 'ID Pemesanan', 'OTA', 'Alamat', 'Status'];
-const rows = () => records.map((r) => [r.bill, r.namaTamu, r.nik, r.nama, r.idPesan, r.ota, r.alamat, status(r)]);
-const confirmUnchecked = () => records.every((r) => r.checked) || confirm('Masih ada tamu yang belum dicek. Lanjutkan?');
+const head = () => ['No Bill', 'Nama Tamu', 'NIK / No Paspor', 'Nama', 'ID Pemesanan', 'OTA', 'Alamat', 'Status'].map((s) => t(s));
+const rows = () => records.map((r) => [r.bill, r.namaTamu, r.nik, r.nama, r.idPesan, r.ota, r.alamat, status(r, tWarning)]);
+const confirmUnchecked = () => records.every((r) => r.checked) || confirm(t('Masih ada tamu yang belum dicek. Lanjutkan?'));
 
 function showResults() {
   view('results');
@@ -212,7 +214,7 @@ function showResults() {
     return row;
   };
   const thead = document.createElement('thead');
-  thead.append(tr(HEAD, 'th'));
+  thead.append(tr(head(), 'th'));
   const tbody = document.createElement('tbody');
   const only = $('filter').value;
   tbody.append(...rows().flatMap((cells, i) => {
@@ -225,7 +227,7 @@ function showResults() {
     return [row];
   }));
   $('table').replaceChildren(thead, tbody);
-  $('shown').textContent = `${tbody.children.length} dari ${records.length} ditampilkan. Excel dan Copy tetap memuat semua.`;
+  $('shown').textContent = t('{n} dari {total} ditampilkan. Excel dan Copy tetap memuat semua.', { n: tbody.children.length, total: records.length });
 }
 
 $('showResults').onclick = showResults;
@@ -250,19 +252,19 @@ $('copyAll').onclick = async () => {
   if (!confirmUnchecked()) return;
   // Awalan ' menjaga NIK tetap teks saat di-paste ke Excel/Sheets.
   const clean = (v) => String(v).replace(/[\t\r\n]+/g, ' ').replace(/^(?=[=+\-@])/, "'").replace(/^(?=\d{12,}$)/, "'");
-  const ok = await toClipboard([HEAD, ...rows()].map((r) => r.map(clean).join('\t')).join('\n'));
-  $('copied').textContent = ok ? 'Tersalin.' : 'Gagal menyalin. Coba lagi.';
+  const ok = await toClipboard([head(), ...rows()].map((r) => r.map(clean).join('\t')).join('\n'));
+  $('copied').textContent = ok ? t('Tersalin.') : t('Gagal menyalin. Coba lagi.');
 };
 $('download').onclick = () => {
   if (!confirmUnchecked()) return;
-  const url = URL.createObjectURL(xlsx([HEAD, ...rows()]));
+  const url = URL.createObjectURL(xlsx([head(), ...rows()]));
   Object.assign(document.createElement('a'), { href: url, download: `data-tamu-${first}-${first + taken - 1}.xlsx` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
 // Buang hasil sesi ini dari memori dan kembali ke halaman awal.
 $('reset').onclick = () => {
-  if (!confirm('Sudah Download Excel? Hasil sesi ini akan dihapus.')) return;
+  if (!confirm(t('Sudah Download Excel? Hasil sesi ini akan dihapus.'))) return;
   records.forEach((r) => release(r.pages));
   records = []; all = []; failed = []; current = 0;
   $('from').value = 1;
@@ -285,7 +287,7 @@ $('files').onchange = (e) => {
 
 async function openFolder(getToken) {
   const id = folderId($('folder').value);
-  $('error').textContent = id ? '' : 'Link folder tidak dikenali.';
+  $('error').textContent = id ? '' : t('Link folder tidak dikenali.');
   if (!id) return;
   try {
     await readBatch(await listFolder(id, await getToken()));
@@ -300,7 +302,17 @@ $('open').onclick = async () => {
 };
 $('drive').onclick = () => openFolder(login);
 setBusy(false);
-if (!canLogin) $('error').textContent = 'Login Google belum diatur (lihat README). Sementara pakai pilihan file.';
+if (!canLogin) $('error').textContent = t('Login Google belum diatur (lihat README). Sementara pakai pilihan file.');
+
+// Ganti bahasa: gambar ulang bagian yang isinya dibuat di sini. Halaman dokumen yang dibuka tidak berubah.
+document.addEventListener('bahasa', () => {
+  $('error').textContent = '';
+  if (!$('summary').hidden) showSummary();
+  if (!$('results').hidden) showResults();
+  else if (!$('review').hidden) { const n = pageNo; show(current); showPage(n); }
+  updateHeader();
+  loadNews();
+});
 
 window.addEventListener('beforeunload', (e) => { if (records.length) e.preventDefault(); });
 
@@ -318,8 +330,8 @@ async function loadNews() {
         if (!n[key]?.length) continue;
         const list = document.createElement('ul');
         list.className = key;
-        list.append(...n[key].map((t) => Object.assign(document.createElement('li'), { textContent: t })));
-        box.append(Object.assign(document.createElement('h3'), { textContent: label }), list);
+        list.append(...n[key].map((isi) => Object.assign(document.createElement('li'), { textContent: isi })));
+        box.append(Object.assign(document.createElement('h3'), { textContent: t(label) }), list);
       }
       return box;
     }));

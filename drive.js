@@ -1,5 +1,6 @@
 // Google Drive, hanya baca. Folder publik cukup API key; folder tertutup pakai token (di memori saja).
 import { CLIENT_ID, API_KEY } from './config.js';
+import { t } from './i18n.js';
 
 export const canOpenPublic = Boolean(API_KEY);
 export const canLogin = Boolean(CLIENT_ID);
@@ -7,7 +8,7 @@ export const canLogin = Boolean(CLIENT_ID);
 async function request(path, token) {
   const url = `https://www.googleapis.com/drive/v3/${path}${token ? '' : `&key=${API_KEY}`}`;
   const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: 'no-store' });
-  if (!res.ok) throw new Error(`Google Drive menolak (${res.status})`);
+  if (!res.ok) throw new Error(t('Google Drive menolak ({kode})', { kode: res.status }));
   return res;
 }
 
@@ -40,18 +41,18 @@ async function walk(id, token, folder = '') {
 // Daftar PDF sebagai [{name, folder, load}]. Token kosong = tanpa login.
 export async function listFolder(id, token = '') {
   const files = await walk(id, token);
-  if (!files.length) throw new Error(token ? 'Tidak ada PDF di folder itu maupun subfoldernya.' : 'Tidak ada PDF, atau folder tidak publik. Coba login Google.');
+  if (!files.length) throw new Error(token ? t('Tidak ada PDF di folder itu maupun subfoldernya.') : t('Tidak ada PDF, atau folder tidak publik. Coba login Google.'));
   return files.map((f) => ({ name: f.name, folder: f.folder, remote: true, load: async () => (await request(`files/${f.id}?alt=media&supportsAllDrives=true`, token)).arrayBuffer() }));
 }
 
 export function login() {
   return new Promise((resolve, reject) => {
-    if (!window.google) return reject(new Error('Login Google belum termuat. Cek internet lalu coba lagi.'));
+    if (!window.google) return reject(new Error(t('Login Google belum termuat. Cek internet lalu coba lagi.')));
     google.accounts.oauth2.initTokenClient({
       client_id: CLIENT_ID,
       scope: 'https://www.googleapis.com/auth/drive.readonly',
-      callback: (r) => (r.access_token ? resolve(r.access_token) : reject(new Error('Login dibatalkan.'))),
-      error_callback: (e) => reject(new Error(`Login Google gagal (${e.type}). Coba klik lagi.`)),
+      callback: (r) => (r.access_token ? resolve(r.access_token) : reject(new Error(t('Login dibatalkan.')))),
+      error_callback: (e) => reject(new Error(t('Login Google gagal ({kode}). Coba klik lagi.', { kode: e.type }))),
     }).requestAccessToken();
   });
 }
