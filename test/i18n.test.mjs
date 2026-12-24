@@ -20,7 +20,7 @@ test('semua peringatan parser punya terjemahan Inggris', () => {
 });
 
 test('semua teks tetap di index.html punya terjemahan Inggris', () => {
-  const same = ['Baca Berkas', 'Stop', 'Download Excel', 'Data', 'ID', 'EN', '/', '−', '+', '10', '20', '50', '100', 'Ganti bahasa / Change language'];
+  const same = ['Baca Berkas', 'Stop', 'Download Excel', 'Data', 'ID', 'EN', '−', '+', '10', '20', '50', '100', 'Ganti bahasa / Change language'];
   const body = file('index.html').split('<body>')[1].replace(/<script[\s\S]*?<\/script>/g, '');
   const texts = [...body.replace(/<[^>]+>/g, '\n').split('\n'), ...[...body.matchAll(/(?:aria-label|alt)="([^"]+)"/g)].map((m) => m[1])];
   assert.deepEqual(texts.map((s) => s.trim()).filter((s) => s && !same.includes(s) && !EN[s]), []);
