@@ -58,37 +58,48 @@ function cropBoxes(canvas, list) {
   return c.toDataURL('image/jpeg', 0.92);
 }
 
+const nikBox = (boxes) => boxes.find((b) => b.text.replace(/\D/g, '').length >= 14);
+
 export function nikCrop(canvas, boxes) {
-  const b = boxes.find((x) => x.text.replace(/\D/g, '').length >= 14);
+  const b = nikBox(boxes);
   return b ? cropBoxes(canvas, [b]) : '';
 }
 
 // Nama panjang berlanjut ke baris di bawahnya, sebelum Tempat/Tgl Lahir.
-function nameCrop(canvas, boxes, nama) {
-  if (!nama) return '';
+function nameBoxes(boxes, nama) {
+  if (!nama) return [];
   const h = nama.y2 - nama.y;
   const lanjut = boxes.find((b) => b.y > nama.y + h * 0.6 && b.y < nama.y2 + h * 0.6 && Math.abs(b.x - nama.x) < h * 1.5
     && !/\d{4}|^\W*Temp/i.test(b.text));
-  return cropBoxes(canvas, lanjut ? [nama, lanjut] : [nama]);
+  return lanjut ? [nama, lanjut] : [nama];
 }
 
-// Potongan bagian Alamat sampai Kecamatan, untuk dicocokkan dengan mata.
-export function addressCrop(canvas, boxes) {
+// Bagian Alamat sampai Kecamatan, tanpa label dan pas foto.
+function addressArea(boxes) {
   const top = boxes.find((b) => /^\s*A[a-z]{1,3}a[tl]/.test(b.text)) ?? boxes.find((b) => /^\s*RT/.test(b.text));
   const bottom = boxes.find((b) => /^\s*Kec/i.test(b.text));
-  if (!top || !bottom || bottom.y2 <= top.y) return '';
+  if (!top || !bottom || bottom.y2 <= top.y) return null;
   const h = top.y2 - top.y;
   const area = boxes.filter((b) => b.y2 > top.y - h * 0.3 && b.y < bottom.y2);
   // Nilai berada di kanan label; batasi lebar supaya pas foto tidak ikut.
-  const values = area.filter((b) => b.x > top.x2);
-  if (!values.length) return '';
+  // Label dan nilai yang menyatu dalam satu kotak: ambil seluruh barisnya.
+  const kanan = area.filter((b) => b.x > top.x2);
+  const values = kanan.length ? kanan : area;
   // Label Alamat tidak terbaca: mulai lebih tinggi agar baris jalan di atas RT tidak terpotong.
   const atas = /^\s*RT/.test(top.text) ? 1.8 : 0.5;
   const x = Math.max(0, Math.min(...values.map((b) => b.x)) - h);
   const y = Math.max(0, Math.min(top.y - h * atas, ...streetBoxes(boxes).map((b) => b.y - h * 0.3)));
+  // isi: hanya kotak nilainya, untuk sorotan yang pas (tanpa baris jenis kelamin di atasnya).
+  const isi = [...values.filter((b) => (b.y + b.y2) / 2 > top.y), ...streetBoxes(boxes)];
+  return { isi, x, y, x2: Math.max(...[...values, ...streetBoxes(boxes)].map((b) => b.x2)) + h, y2: bottom.y2 + h * 0.3 };
+}
+
+// Potongan alamat dan letaknya, untuk dicocokkan dengan mata.
+function addressCrop(canvas, area) {
+  if (!area) return '';
   const c = document.createElement('canvas');
-  c.width = Math.max(...[...values, ...streetBoxes(boxes)].map((b) => b.x2)) - x + h; c.height = bottom.y2 - y + h * 0.3;
-  c.getContext('2d').drawImage(canvas, x, y, c.width, c.height, 0, 0, c.width, c.height);
+  c.width = area.x2 - area.x; c.height = area.y2 - area.y;
+  c.getContext('2d').drawImage(canvas, area.x, area.y, c.width, c.height, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', 0.92);
 }
 
@@ -110,7 +121,7 @@ export async function rereadSim(canvas, boxes, text) {
 
 // Cari baris nama (di bawah NIK) dan baris jalan, lalu baca ulang masing-masing sendirian.
 export async function rereadLines(canvas, boxes) {
-  const nik = boxes.find((b) => b.text.replace(/\D/g, '').length >= 14);
+  const nik = nikBox(boxes);
   const value = (b) => b.text.replace(/^[A-Za-z]{3,6}\s*(?=:)/, '');
   const nama = nik && boxes.filter((b) => b.y > nik.y2 - (nik.y2 - nik.y) * 0.3 && /^[:\s]*[A-Z .,'’]{4,}$/.test(value(b)))
     .sort((a, b) => a.y - b.y)[0];
@@ -158,9 +169,13 @@ export async function rereadLines(canvas, boxes) {
     for (const b of bagian) isi.push((await line(b)).replace(/^\W+/, ''));
     jalanBaris = isi.join(' ');
   } else jalanBaris = await line(jalan);
+  const namaKotak = nameBoxes(boxes, nama), alamatKotak = addressArea(boxes);
   return {
     jalanDua,
-    namaFoto: nameCrop(canvas, boxes, nama),
+    // Kotak sumber tiap data, untuk sorotan di foto.
+    kotak: { nik: nik && [nik], nama: namaKotak, alamat: alamatKotak?.isi },
+    namaFoto: namaKotak.length ? cropBoxes(canvas, namaKotak) : '',
+    alamatFoto: addressCrop(canvas, alamatKotak),
     rtBaris: await variasi(barisRt), lahirBaris: await variasi(barisLahir),
     namaBaris: await line(nama), jalanBaris, nikBaris: await line(nik),
     kelBaris: await line(after(/^\s*Ke.{0,3}D/i)), kecBaris: await line(after(/^\s*Kec/i)),

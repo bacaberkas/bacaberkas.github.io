@@ -2,7 +2,8 @@
 // Isi dokumen dan data tamu tidak pernah diterjemahkan.
 export const EN = {
   // Kepala halaman dan proses baca
-  'Lihat hasil': 'View results',
+  'Cek': 'Check',
+  'Hasil': 'Results',
   'Mulai baru': 'Start over',
   'Ganti tema terang atau gelap': 'Switch between light and dark theme',
   'Riwayat update': 'Update history',
@@ -31,12 +32,13 @@ export const EN = {
   'Maksimal 100 PDF per sesi (urut nama). Setelah selesai, Download Excel lalu lanjut ke file berikutnya.': 'Up to 100 PDFs per session (sorted by name). When done, download the Excel file and continue with the next files.',
   'Jumlah file yang dibaca': 'Number of files to read',
   'Mulai dari file ke- (untuk melanjutkan)': 'Start from file number (to continue)',
-  'Dari Google Drive': 'From Google Drive',
-  'Link folder': 'Folder link',
+  'Baca data tamu dari PDF': 'Read guest data from PDFs',
+  'Taruh file PDF di sini': 'Drop PDF files here',
+  'Pilih dari komputer': 'Choose from computer',
+  'Atau link folder Google Drive': 'Or a Google Drive folder link',
+  'Hanya file PDF yang bisa dibaca.': 'Only PDF files can be read.',
   'Baca folder': 'Read folder',
   'Folder tertutup? Login Google': 'Private folder? Sign in with Google',
-  'Atau dari komputer': 'Or from your computer',
-  'Pilih file PDF': 'Choose PDF files',
   'Link folder tidak dikenali.': 'Folder link not recognized.',
   'Login Google belum diatur (lihat README). Sementara pakai pilihan file.': 'Google sign-in is not set up yet (see README). Choose files from your computer for now.',
   'Tanya jawab': 'Questions and answers',
@@ -50,6 +52,8 @@ export const EN = {
   'Pastikan aksesnya "Siapa saja yang memiliki link", atau pakai Login Google. Google juga bisa menolak sementara bila unduhan terlalu banyak; pilih PDF dari komputer sebagai gantinya.': 'Make sure access is set to "Anyone with the link", or sign in with Google. Google may also refuse temporarily after too many downloads; choose the PDFs from your computer instead.',
 
   // Halaman cek
+  'Daftar tamu': 'Guest list',
+  'Dicek': 'Checked',
   'Dokumen': 'Document',
   'Halaman dokumen': 'Document page',
   'Perkecil': 'Zoom out',
@@ -93,10 +97,9 @@ export const EN = {
   'Belum dicek': 'Not checked',
 
   // Tabel hasil
-  'Kembali cek': 'Back to checking',
   'Tampilkan': 'Show',
   'Semua': 'All',
-  'Perlu dicek saja': 'Needs checking only',
+  'Perlu dicek': 'Needs checking',
   'Tanpa identitas': 'No ID document',
   'Copy semua': 'Copy all',
   'No Bill': 'Bill no.',

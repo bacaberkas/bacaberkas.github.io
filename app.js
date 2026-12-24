@@ -9,8 +9,9 @@ import { track } from './stats.js';
 import { t, tWarning } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
+const count = () => +document.querySelector('[name=count]:checked').value;
 const FIELDS = [['nik', 'NIK / No. Paspor / No. SIM'], ['nama', 'Nama'], ['alamat', 'Alamat'], ['idPesan', 'ID Pemesanan']];
-let records = [], current = 0, pageNo = 0, zoom = 1, busy = false;
+let records = [], current = 0, pageNo = 0, zoom = 1, active = 'nik', busy = false;
 
 // Hitung mundur sisa waktu. Perkiraan awal per file diperbaiki dengan hasil nyata; angkanya tidak pernah naik.
 let timer;
@@ -60,7 +61,7 @@ function setBusy(value) {
 
 async function readBatch(sources, from = Math.max(1, Math.floor(+$('from').value) || 1)) {
   if (busy || !sources.length) return;
-  const batch = sources.slice(from - 1, from - 1 + +$('count').value);
+  const batch = sources.slice(from - 1, from - 1 + count());
   if (!batch.length) { $('error').textContent = t('Hanya ada {n} file, tidak bisa mulai dari file ke-{dari}.', { n: sources.length, dari: from }); return; }
   setBusy(true);
   stop = false;
@@ -108,7 +109,7 @@ async function readBatch(sources, from = Math.max(1, Math.floor(+$('from').value
   updateHeader();
   refusedByDrive = blocked;
   showSummary();
-  track('selesai_baca', { diminta: +$('count').value, berhasil: records.length, gagal: failed.length, detik: Math.round((performance.now() - started) / 1000) });
+  track('selesai_baca', { diminta: count(), berhasil: records.length, gagal: failed.length, detik: Math.round((performance.now() - started) / 1000) });
 }
 
 function showSummary() {
@@ -120,7 +121,7 @@ function showSummary() {
     failed.length && t('{n} gagal: {daftar}.', { n: failed.length, daftar: failed.join(', ') }),
   ].filter(Boolean).join(' ');
   $('more').hidden = next > all.length;
-  $('more').textContent = t('Lanjut file {dari}–{sampai}', { dari: next, sampai: Math.min(next + +$('count').value - 1, all.length) });
+  $('more').textContent = t('Lanjut file {dari}–{sampai}', { dari: next, sampai: Math.min(next + count() - 1, all.length) });
   $('summary').hidden = false;
 }
 $('stop').onclick = () => { stop = true; $('stop').disabled = true; $('step').textContent = t('Menghentikan…'); };
@@ -131,7 +132,33 @@ $('more').onclick = () => {
 
 function view(name) {
   for (const id of ['start', 'review', 'results']) $(id).hidden = id !== name;
+  $('showReview').setAttribute('aria-current', name === 'review');
+  $('showResults').setAttribute('aria-current', name === 'results');
 }
+
+// Keadaan tiap tamu: label di daftar, filter, dan tabel hasil.
+const STATES = { perlu: 'Perlu dicek', tanpa: 'Tanpa identitas', belum: 'Belum dicek', dicek: 'Sudah dicek' };
+const state = (r) => (r.checked ? 'dicek' : { aman: 'belum' }[reviewGroup(r)] ?? reviewGroup(r));
+const tag = (r, text) => Object.assign(document.createElement('span'), { className: `tag ${state(r)}`, textContent: text });
+
+// Tombol yang sudah ada dipakai lagi supaya fokus keyboard tidak hilang.
+function drawList() {
+  const list = $('list');
+  while (list.children.length > records.length) list.lastChild.remove();
+  records.forEach((r, i) => {
+    const b = list.children[i] ?? list.appendChild(Object.assign(document.createElement('button'), { onclick: () => { openList(false); show(i); } }));
+    b.setAttribute('aria-current', i === current);
+    const s = state(r);
+    b.replaceChildren(Object.assign(document.createElement('span'), { textContent: `${r.bill} ${r.namaTamu}` }),
+      ...(s === 'belum' ? [] : [tag(r, t(s === 'dicek' ? 'Dicek' : 'Cek'))]));
+  });
+}
+// Di HP daftar tamu dibuka lewat tombol.
+function openList(open) {
+  $('list').classList.toggle('open', open);
+  $('openList').setAttribute('aria-expanded', open);
+}
+$('openList').onclick = () => openList(!$('list').classList.contains('open'));
 
 function updateHeader() {
   const done = records.filter((r) => r.checked).length;
@@ -141,7 +168,8 @@ function updateHeader() {
     $('title').textContent = `${r.bill} ${r.namaTamu} (${current + 1}/${records.length})${r.folder ? ` · ${t('folder {nama}', { nama: r.folder })}` : ''}`;
     $('next').disabled = current >= records.length - 1;
   }
-  $('showResults').hidden = !records.length;
+  drawList();
+  $('tabs').hidden = !records.length;
   $('reset').hidden = busy || !records.length;
 }
 
@@ -149,11 +177,34 @@ function showPage(n) {
   const r = records[current];
   pageNo = n; zoom = 1;
   $('page').src = r.pages[n].url;
-  $('page').style.width = '100%';
-  $('page').style.transform = '';
-  delete $('page').dataset.turn;
+  $('sheet').style.width = '100%';
+  $('sheet').style.transform = '';
+  delete $('sheet').dataset.turn;
+  showMark();
   [...$('pages').children].forEach((b, i) => b.setAttribute('aria-current', i === n));
 }
+
+// Sorot data yang sedang dicek di foto, hanya bila letaknya diketahui dan halamannya sedang dibuka.
+function showMark() {
+  const m = records[current]?.marks[active];
+  $('mark').hidden = m?.page !== pageNo;
+  if ($('mark').hidden) return;
+  Object.assign($('mark').style, { left: `${m.x}%`, top: `${m.y}%`, width: `${m.w}%`, height: `${m.h}%` });
+  const c = $('sheet').parentElement, top = $('mark').offsetTop;
+  if (top < c.scrollTop || top + $('mark').offsetHeight > c.scrollTop + c.clientHeight) c.scrollTop = top - c.clientHeight / 3;
+}
+$('page').onload = showMark;
+
+// Kolom yang dipilih: potongan fotonya muncul dan halaman asalnya dibuka.
+function activate(key) {
+  active = key;
+  for (const box of $('fields').children) box.classList.toggle('aktif', box.dataset.key === key);
+  const m = records[current].marks[key];
+  if (m && m.page !== pageNo) showPage(m.page);
+  else showMark();
+}
+
+const pageName = (type) => { const s = t(type); return ['ktp', 'sim'].includes(type) ? s.toUpperCase() : s[0].toUpperCase() + s.slice(1); };
 
 function showWarnings() {
   $('warnings').replaceChildren(...warnings(records[current]).map((w) => Object.assign(document.createElement('li'), { textContent: tWarning(w) })));
@@ -165,17 +216,20 @@ function show(i) {
   view('review');
   $('pages').replaceChildren(...r.pages.map((p, n) => {
     const b = document.createElement('button');
-    b.textContent = `${n + 1}. ${t(p.type)}`;
+    b.textContent = `${n + 1}. ${pageName(p.type)}`;
     b.onclick = () => showPage(n);
     return b;
   }));
   $('fields').replaceChildren(...FIELDS.map(([key, label]) => {
     const box = document.createElement('div');
     box.className = 'field';
+    box.dataset.key = key;
     const l = Object.assign(document.createElement('label'), { textContent: t(label), htmlFor: key });
     const input = document.createElement(key === 'alamat' ? 'textarea' : 'input');
-    if (key === 'alamat') input.rows = 4;
+    if (key === 'alamat') input.rows = 3;
     Object.assign(input, { id: key, value: r[key], autocomplete: 'off', spellcheck: false });
+    // Hanya kolom isian, bukan tombol Copy: tata letak yang bergeser saat tombol ditekan membuat kliknya meleset.
+    input.onfocus = () => { if (active !== key) activate(key); };
     input.oninput = () => {
       r[key] = input.value.trim(); r.checked = false;
       // NIK yang sudah diketik ulang tidak lagi dianggap meragukan.
@@ -194,8 +248,10 @@ function show(i) {
   $('prev').disabled = i === 0;
   const idPage = r.pages.indexOf(findIdPage(r.pages));
   showPage(Math.max(0, idPage));
+  activate('nik');
   showWarnings();
   updateHeader();
+  $('list').children[i].scrollIntoView({ block: 'nearest' });
 }
 
 // Browser bisa menolak menyalin (mis. tab tidak aktif); laporkan hasilnya.
@@ -205,8 +261,19 @@ const head = () => ['No Bill', 'Nama Tamu', 'NIK / No Paspor', 'Nama', 'ID Pemes
 const rows = () => records.map((r) => [r.bill, r.namaTamu, r.nik, r.nama, r.idPesan, r.ota, r.alamat, status(r, tWarning)]);
 const confirmUnchecked = () => records.every((r) => r.checked) || confirm(t('Masih ada tamu yang belum dicek. Lanjutkan?'));
 
+let only = '';
+function drawFilter() {
+  $('filter').replaceChildren(...['', ...Object.keys(STATES)].map((key) => {
+    const n = key ? records.filter((r) => state(r) === key).length : records.length;
+    const b = Object.assign(document.createElement('button'), { textContent: `${t(STATES[key] ?? 'Semua')} ${n}`, onclick: () => { only = key; showResults(); $('filter').querySelector('[aria-pressed=true]').focus(); } });
+    b.setAttribute('aria-pressed', only === key);
+    return b;
+  }));
+}
+
 function showResults() {
   view('results');
+  drawFilter();
   $('copied').textContent = '';
   const tr = (cells, tag) => {
     const row = document.createElement('tr');
@@ -216,12 +283,15 @@ function showResults() {
   const thead = document.createElement('thead');
   thead.append(tr(head(), 'th'));
   const tbody = document.createElement('tbody');
-  const only = $('filter').value;
   tbody.append(...rows().flatMap((cells, i) => {
-    if (only && reviewGroup(records[i]) !== only) return [];
+    if (only && state(records[i]) !== only) return [];
     const row = tr(cells, 'td');
     row.tabIndex = 0;
-    row.className = reviewGroup(records[i]);
+    row.className = state(records[i]);
+    // Di HP tabel menjadi kartu; judul kolom diambil dari data-judul.
+    [...row.children].forEach((td, n) => { td.dataset.judul = head()[n]; });
+    const catatan = warnings(records[i]).map(tWarning).join('; ');
+    row.lastChild.replaceChildren(tag(records[i], t(STATES[state(records[i])])), Object.assign(document.createElement('small'), { textContent: catatan }));
     row.onclick = () => show(i);
     row.onkeydown = (e) => { if (e.key === 'Enter') show(i); };
     return [row];
@@ -231,8 +301,7 @@ function showResults() {
 }
 
 $('showResults').onclick = showResults;
-$('filter').onchange = showResults;
-$('back').onclick = () => show(current);
+$('showReview').onclick = () => show(current);
 $('prev').onclick = () => show(current - 1);
 $('next').onclick = () => show(current + 1);
 $('check').onclick = () => {
@@ -240,13 +309,13 @@ $('check').onclick = () => {
   if (current < records.length - 1) show(current + 1);
   else { updateHeader(); showResults(); }
 };
-const setZoom = (z) => { zoom = Math.min(4, Math.max(0.5, z)); $('page').style.width = `${zoom * 100}%`; };
+const setZoom = (z) => { zoom = Math.min(4, Math.max(0.5, z)); $('sheet').style.width = `${zoom * 100}%`; };
 $('zoomIn').onclick = () => setZoom(zoom + 0.25);
 $('zoomOut').onclick = () => setZoom(zoom - 0.25);
 $('rotate').onclick = () => {
-  const turn = (+($('page').dataset.turn ?? 0) + 90) % 360;
-  $('page').dataset.turn = turn;
-  $('page').style.transform = `rotate(${turn}deg)`;
+  const turn = (+($('sheet').dataset.turn ?? 0) + 90) % 360;
+  $('sheet').dataset.turn = turn;
+  $('sheet').style.transform = `rotate(${turn}deg)`;
 };
 $('copyAll').onclick = async () => {
   if (!confirmUnchecked()) return;
@@ -266,7 +335,7 @@ $('download').onclick = () => {
 $('reset').onclick = () => {
   if (!confirm(t('Sudah Download Excel? Hasil sesi ini akan dihapus.'))) return;
   records.forEach((r) => release(r.pages));
-  records = []; all = []; failed = []; current = 0;
+  records = []; all = []; failed = []; current = 0; only = '';
   $('from').value = 1;
   $('folder').value = $('title').textContent = $('error').textContent = '';
   $('fields').replaceChildren();
@@ -278,11 +347,25 @@ $('reset').onclick = () => {
   updateHeader();
 };
 
-$('files').onchange = (e) => {
-  const picked = [...e.target.files].sort((a, b) => a.name.localeCompare(b.name));
-  e.target.value = ''; // supaya file yang sama bisa dipilih lagi
+function readFiles(files) {
+  const picked = files.sort((a, b) => a.name.localeCompare(b.name));
   track('pilih_file');
   readBatch(picked.map((f) => ({ name: f.name, load: () => f.arrayBuffer() })));
+}
+$('files').onchange = (e) => {
+  const files = [...e.target.files];
+  e.target.value = ''; // supaya file yang sama bisa dipilih lagi
+  readFiles(files);
+};
+$('drop').ondragover = (e) => { e.preventDefault(); $('drop').classList.add('siap'); };
+$('drop').ondragleave = () => $('drop').classList.remove('siap');
+$('drop').ondrop = (e) => {
+  e.preventDefault(); // tanpa ini browser membuka PDF-nya
+  $('drop').classList.remove('siap');
+  if (busy) return;
+  const files = [...e.dataTransfer.files].filter((f) => /\.pdf$/i.test(f.name));
+  $('error').textContent = files.length ? '' : t('Hanya file PDF yang bisa dibaca.');
+  if (files.length) readFiles(files);
 };
 
 async function openFolder(getToken) {

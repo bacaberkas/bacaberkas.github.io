@@ -1,6 +1,6 @@
 // Satu PDF -> satu baris data tamu: render tiap halaman, OCR, lalu uraikan. Semua di memori.
-import { pageType, ktpScore, buildRecord, cardBox } from './parser.js';
-import { read, nikCrop, addressCrop, rereadLines, rereadSim } from './ocr.js';
+import { pageType, ktpScore, buildRecord, cardBox, findIdPage, toMark, boxWith } from './parser.js';
+import { read, nikCrop, rereadLines, rereadSim } from './ocr.js';
 
 
 // Daftar nama wilayah untuk mengoreksi salah baca; tanpa berkas ini program tetap jalan.
@@ -53,7 +53,7 @@ async function zoomCard(found) {
   const c = newCanvas(box.w * 2, box.h * 2);
   c.getContext('2d').drawImage(found.canvas, box.x, box.y, box.w, box.h, 0, 0, c.width, c.height);
   const next = await read(c);
-  return ktpScore(next.text) >= ktpScore(found.text) ? { canvas: c, ...next } : found;
+  return ktpScore(next.text) >= ktpScore(found.text) ? { canvas: c, asal: { x: box.x, y: box.y, scale: 2 }, ...next } : found;
 }
 
 // Latar KTP berwarna terang di salah satu kanal; teks hitam gelap di semua kanal.
@@ -74,7 +74,24 @@ async function readKtpExtras(canvas, boxes) {
     if (colourDrop) dropBackground(g, c);
     alts.push((await read(c)).text);
   }
-  return { alts, nikFoto: nikCrop(canvas, boxes), alamatFoto: addressCrop(canvas, boxes), ...await rereadLines(canvas, boxes) };
+  return { alts, nikFoto: nikCrop(canvas, boxes), ...await rereadLines(canvas, boxes) };
+}
+
+// Letak tiap data di foto: { nik: { page, x, y, w, h }, ... }. Yang tidak pasti letaknya dilewati.
+function findMarks(record, pages) {
+  const marks = {};
+  const add = (key, page, boxes) => {
+    const mark = record[key] && page && toMark(boxes, page.width, page.height, page.asal);
+    if (mark) marks[key] = { page: pages.indexOf(page), ...mark };
+  };
+  const kartu = findIdPage(pages);
+  for (const key of ['nik', 'nama', 'alamat']) {
+    const lain = kartu && key !== 'alamat' && boxWith(kartu.boxes, record[key]);
+    add(key, kartu, kartu?.kotak?.[key] ?? (lain ? [lain] : []));
+  }
+  const voucher = pages.find((p) => p.type === 'voucher' && boxWith(p.boxes, record.idPesan));
+  if (voucher) add('idPesan', voucher, [boxWith(voucher.boxes, record.idPesan)]);
+  return marks;
 }
 
 // onPage(nomor, jumlah) dipanggil sebelum tiap halaman; lempar error di situ untuk berhenti.
@@ -96,9 +113,10 @@ export async function readPdf(name, bytes, onPage) {
       const { text } = found;
       const extra = type === 'ktp' ? await readKtpExtras(found.canvas, found.boxes) : {};
       const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.9));
-      pages.push({ type, text, ...extra, url: URL.createObjectURL(blob) });
+      pages.push({ type, text, ...extra, boxes: found.boxes, asal: found.asal, width: canvas.width, height: canvas.height, url: URL.createObjectURL(blob) });
     }
-    return { ...buildRecord(name, pages, await wilayah), pages };
+    const record = buildRecord(name, pages, await wilayah);
+    return { ...record, marks: findMarks(record, pages), pages };
   } catch (e) {
     release(pages);
     throw e;

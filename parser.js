@@ -305,6 +305,24 @@ export function streetBoxes(boxes) {
     .sort((a, b) => (Math.abs(mid(a) - mid(b)) < h * 0.5 ? a.x - b.x : a.y - b.y));
 }
 
+// Letak sekumpulan kotak teks di gambar halaman, dalam persen, untuk sorotan di layar.
+// asal: letak dan pembesaran potongan kartu bila teksnya dibaca dari potongan.
+export function toMark(boxes, width, height, asal = { x: 0, y: 0, scale: 1 }) {
+  if (!boxes?.length) return null;
+  const pad = Math.min(...boxes.map((b) => b.y2 - b.y)) * 0.15;
+  const x = Math.min(...boxes.map((b) => b.x)) - pad, y = Math.min(...boxes.map((b) => b.y)) - pad;
+  const x2 = Math.max(...boxes.map((b) => b.x2)) + pad, y2 = Math.max(...boxes.map((b) => b.y2)) + pad;
+  const pct = (v, total) => (v / asal.scale / total) * 100;
+  return { x: pct(x + asal.x * asal.scale, width), y: pct(y + asal.y * asal.scale, height), w: pct(x2 - x, width), h: pct(y2 - y, height) };
+}
+
+// Kotak yang memuat sebuah nilai (ID pemesanan, nomor paspor/SIM, nama), tanpa peduli spasi dan tanda baca.
+export function boxWith(boxes, value) {
+  const bersih = (s) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const cari = bersih(value);
+  return cari.length < 4 ? undefined : boxes.find((b) => bersih(b.text).includes(cari));
+}
+
 // Perbaiki per kata dari folio: satu huruf salah pada kata yang sama panjang, atau dua kata yang menempel.
 // Folio diketik manual dan bisa salah juga, jadi setiap penggantian ditandai untuk dicek.
 export function fixWords(nama, namaTamu) {

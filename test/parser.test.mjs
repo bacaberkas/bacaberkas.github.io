@@ -1,7 +1,7 @@
 // Semua data di sini fiktif.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pageType, parseKtp, parsePassport, parseVoucher, checkNik, mrzDigit, sameName, buildRecord, warnings, tidyName, ktpScore, reviewGroup, cardBox, streetBoxes } from '../parser.js';
+import { pageType, parseKtp, parsePassport, parseVoucher, checkNik, mrzDigit, sameName, buildRecord, warnings, tidyName, ktpScore, reviewGroup, cardBox, streetBoxes, toMark, boxWith } from '../parser.js';
 
 const ktp = `PROVINSI CONTOH
 KOTA FIKTIF
@@ -258,4 +258,20 @@ test('alamat dua baris: kedua baris di atas RT diambil berurutan', () => {
 test('bacaan dua baris menggantikan jalan yang hanya berisi baris kedua', () => {
   const r = buildRecord('1 X.pdf', [{ type: 'ktp', text: 'NIK : 9901015708900001\nAlamat : B/04\nRT/RW : 001/007', jalanBaris: 'PRM CONTOH III JL.FIKTIF BLK B/04', jalanDua: true }]);
   assert.match(r.alamat, /^PRM CONTOH III JL\.\s?FIKTIF BLK B\/04, RT\.001/);
+});
+
+test('letak sorotan dalam persen, juga dari potongan kartu yang diperbesar', () => {
+  const b = { x: 200, y: 100, x2: 600, y2: 100 + 1e-9 };
+  const dekat = (a, e) => Object.keys(e).forEach((k) => assert.ok(Math.abs(a[k] - e[k]) < 1e-6, `${k}: ${a[k]}`));
+  dekat(toMark([b], 1000, 500), { x: 20, y: 20, w: 40, h: 0 });
+  // Potongan mulai di (100, 50) dan diperbesar 2x: 200 di potongan = 100 + 100 di halaman.
+  dekat(toMark([b], 1000, 500, { x: 100, y: 50, scale: 2 }), { x: 20, y: 20, w: 20, h: 0 });
+  assert.equal(toMark([], 1000, 500), null);
+});
+
+test('mencari kotak yang memuat nilai', () => {
+  const boxes = [{ text: 'agoda' }, { text: 'ID Pesanan: 1000-000 001' }];
+  assert.equal(boxWith(boxes, '1000000001'), boxes[1]);
+  assert.equal(boxWith(boxes, '999999'), undefined);
+  assert.equal(boxWith(boxes, ''), undefined);
 });

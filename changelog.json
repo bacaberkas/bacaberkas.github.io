@@ -1,4 +1,7 @@
 [
+  {"versi": 47, "tanggal": "24 Des 2026", "judul": "Tampilan baru",
+   "berhasil": ["Halaman cek memuat daftar tamu, dokumen, dan data dalam satu layar", "Klik kolom NIK, Nama, Alamat, atau ID Pemesanan: tulisannya disorot di foto", "File PDF bisa ditaruh langsung ke halaman awal", "Halaman hasil punya filter dengan jumlah tamu, dan di HP tampil sebagai kartu"],
+   "belum": ["Sorotan belum dicoba pada foto KTP asli; bila letaknya tidak diketahui, sorotan tidak muncul"]},
   {"versi": 46, "tanggal": "24 Des 2026", "judul": "Nama baru dan bahasa Inggris",
    "berhasil": ["Cek Data Tamu sekarang bernama Baca Berkas", "Tampilan bisa diganti ke bahasa Inggris lewat toggle ID/EN di atas, termasuk judul kolom di Excel"],
    "belum": ["Riwayat update masih berbahasa Indonesia"]},
