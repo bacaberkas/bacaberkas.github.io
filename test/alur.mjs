@@ -36,7 +36,10 @@ test('pilih file, baca, cek, hasil, Excel; daftar wilayah gagal lalu pulih', { t
     ws?.close();
     server.kill();
     if (chrome.exitCode === null && !chromeError) { chrome.kill(); await new Promise((r) => chrome.once('exit', r)); }
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    // Proses anak Chrome bisa masih menulis sebentar; folder sementara yang tersisa bukan kegagalan aplikasi.
+    for (let i = 0; i < 10; i++) {
+      try { rmSync(dir, { recursive: true, force: true }); break; } catch { await sleep(300); }
+    }
   });
 
   await until('server', () => fetch(`http://127.0.0.1:${PORT}/version.json`).then((r) => r.ok, () => false), 10000);
