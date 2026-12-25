@@ -208,19 +208,6 @@ export function parseSim(text) {
 // KTP diutamakan, lalu paspor, lalu SIM.
 export const findIdPage = (pages) => ['ktp', 'paspor', 'sim'].map((t) => pages.find((p) => p.type === t)).find(Boolean);
 
-// Kartu yang hanya mengisi sebagian halaman (mis. bersebelahan dengan struk) dipotong lalu dibaca ulang.
-// Lebarnya diperkirakan dari judul provinsi, yang berada di tengah kartu.
-export function cardBox(boxes, width) {
-  const judul = boxes.find((b) => /P[A-Z]{1,3}V[I1L]NS/i.test(b.text));
-  const label = boxes.find((b) => /^\s*N[I1l]K/.test(b.text));
-  if (!judul || !label) return null;
-  const separuh = (judul.x + judul.x2) / 2 - label.x;
-  const x = Math.max(0, label.x - separuh * 0.1);
-  const w = Math.min(width - x, separuh * 2.2);
-  if (separuh <= 0 || w > width * 0.75) return null;
-  return { x, y: Math.max(0, judul.y - (judul.y2 - judul.y)), w, h: w * 0.68 };
-}
-
 // Nilai tersering di antara beberapa bacaan.
 const often = (list) => {
   const n = new Map();
@@ -240,52 +227,63 @@ const patchNik = (s, tgl, jk) => {
   return t.slice(0, i) + hari[i - 6] + t.slice(i + 1);
 };
 
+// Isi baris yang dibaca ulang sendirian, tanpa label dan tanda baca di depannya.
+const lineValue = (s = '') => s.replace(/^[^:]*:|^[^A-Z0-9]+/, '').trim();
+
+// Nama dari baris yang dibaca ulang; ditandai ragu bila beda dengan bacaan pertama.
+function chooseName(lama, baris = '') {
+  const nama = lineValue(baris);
+  if (!nama || /PROVINSI|KABUPATEN/.test(baris)) return { nama: lama, namaRagu: false };
+  return { nama, namaRagu: Boolean(lama) && letters(lama) !== letters(nama) };
+}
+
+// Baris yang dibaca ulang mempertahankan spasinya, jadi dipakai bila isinya sama atau lebih lengkap.
+function chooseStreet(lama, lainnya, page) {
+  const ulang = spaceStreet(lineValue(page.jalanBaris).replace(/^J[UI]?L\b\.?\s*/i, 'JL. '));
+  const [a, b] = [bare(lama), bare(ulang)];
+  const pakaiUlang = ulang && (page.jalanDua || !a || (a === b && spaces(ulang) >= spaces(lama)) || lostLetters(a, b) || lostLetters(b, a));
+  const jalan = pakaiUlang ? ulang : lama;
+  if (!jalan || jalan.startsWith('JL.')) return jalan;
+  // "JL" mudah hilang (mis. LIKAN): bila bacaan lain yang mirip memuatnya, pakai bacaan itu.
+  return [ulang, ...lainnya].find((v) => v.startsWith('JL.') && distance(bare(v), bare(jalan)) <= 4) ?? jalan;
+}
+
+// NIK yang cocok dengan tanggal lahir dari salah satu bacaan diutamakan; bila tidak ada, diisi tetapi ditandai `ragu`.
+function chooseNik(reads, jk, page) {
+  const allDates = [...reads.map((r) => r.tglLahir), ...(page.lahirBaris ?? []).map(findDate)].filter(Boolean);
+  const niks = [...new Set([...reads.map((r) => r.nik), toDigits(lineValue(page.nikBaris))].filter((n) => /^\d{16}$/.test(n)))];
+  for (const nik of niks) {
+    const tglLahir = allDates.find((d) => !checkNik(nik, d, jk).length);
+    if (tglLahir) return { nik, tglLahir, ragu: false };
+  }
+  const tglLahir = often(allDates);
+  if (niks.length) return { nik: niks[0], tglLahir, ragu: allDates.length > 0 };
+  const nik = [page.text, ...(page.alts ?? [])].flatMap((t) => t.split('\n')).map((l) => patchNik(l, tglLahir, jk)).find(Boolean) ?? '';
+  return { nik, tglLahir, ragu: Boolean(nik) };
+}
+
 // Gabungkan beberapa bacaan satu KTP (`alts` = olahan gambar lain); alamat dipilih per bagian.
-// NIK yang cocok dengan tanggal lahir diutamakan; bila tidak ada, diisi tetapi ditandai `ragu`.
 function readKtp(page, wilayah) {
   const reads = [page.text, ...(page.alts ?? [])].map(parseKtp);
-  const [k] = reads;
+  const first = (f) => reads.find((r) => r[f])?.[f] ?? '';
+  const k = {};
   for (const f of ['jalan', 'rt', 'kel', 'kec', 'kota', 'prov']) k[f] = pick(reads.map((r) => r[f]));
-  // Baris yang dibaca ulang sendirian mempertahankan spasinya.
-  const baris = (s = '') => s.replace(/^[^:]*:|^[^A-Z0-9]+/, '').trim();
-  let namaRagu = false;
-  if (baris(page.namaBaris) && !/PROVINSI|KABUPATEN/.test(page.namaBaris)) {
-    namaRagu = Boolean(k.nama) && letters(k.nama) !== letters(baris(page.namaBaris));
-    k.nama = baris(page.namaBaris);
-  }
-  const jalan = spaceStreet(baris(page.jalanBaris).replace(/^J[UI]?L\b\.?\s*/i, 'JL. '));
-  const [lama, baru] = [bare(k.jalan), bare(jalan)];
-  if (jalan && (page.jalanDua || !lama || (lama === baru && spaces(jalan) >= spaces(k.jalan)) || lostLetters(lama, baru) || lostLetters(baru, lama))) k.jalan = jalan;
-  for (const [f, v] of [['kel', baris(page.kelBaris)], ['kec', baris(page.kecBaris)], ['kota', cityName(page.kotaBaris ?? '')]]) {
+
+  k.jalan = chooseStreet(k.jalan, reads.slice(1).map((r) => r.jalan), page);
+  for (const [f, v] of [['kel', lineValue(page.kelBaris)], ['kec', lineValue(page.kecBaris)], ['kota', cityName(page.kotaBaris ?? '')]]) {
     if (v && (!k[f] || (bare(k[f]) === bare(v) && spaces(v) >= spaces(k[f])))) k[f] = v;
   }
-  // "JL" mudah hilang (mis. LIKAN): bila bacaan lain yang mirip memuatnya, pakai bacaan itu.
-  if (k.jalan && !k.jalan.startsWith('JL.')) {
-    k.jalan = [jalan, ...reads.map((r) => r.jalan)].find((v) => v.startsWith('JL.') && distance(bare(v), bare(k.jalan)) <= 4) ?? k.jalan;
-  }
-  k.rt = often([...reads.map((r) => r.rt), ...(page.rtBaris ?? [])].map(rtRw)) || k.rt;
+  // Bacaan pertama diwakili hasil pilihan di atas.
+  k.rt = often([k.rt, ...reads.slice(1).map((r) => r.rt), ...(page.rtBaris ?? [])].map(rtRw)) || k.rt;
   Object.assign(k, fixRegion({ kel: k.kel, kec: k.kec, kota: k.kota, prov: k.prov }, wilayah));
-  k.alamat = joinAddress(k);
-  for (const f of ['nik', 'nama', 'jk']) k[f] ||= reads.find((r) => r[f])?.[f] ?? '';
-  const second = reads.find((r) => r.nama2)?.nama2;
+
+  const { nama, namaRagu } = chooseName(reads[0].nama, page.namaBaris);
+  k.nama = nama || first('nama');
+  const second = first('nama2');
   if (k.nama && second && !bare(k.nama).includes(bare(second))) k.nama = `${k.nama} ${second}`;
-  // NIK diterima bila cocok dengan tanggal lahir dari salah satu bacaan.
-  const allDates = [...reads.map((r) => r.tglLahir), ...(page.lahirBaris ?? []).map(findDate)].filter(Boolean);
-  const dates = [...new Set(allDates)];
-  const niks = [...new Set([k.nik, ...reads.map((r) => r.nik), toDigits(baris(page.nikBaris))].filter((n) => /^\d{16}$/.test(n)))];
-  k.tglLahir = often(allDates);
-  k.jk ||= reads.find((r) => r.jk)?.jk ?? '';
-  let nik = niks[0] ?? '';
-  let ragu = Boolean(nik) && dates.length > 0;
-  if (!nik) {
-    nik = [page.text, ...(page.alts ?? [])].flatMap((t) => t.split('\n')).map((l) => patchNik(l, k.tglLahir, k.jk)).find(Boolean) ?? '';
-    ragu = Boolean(nik);
-  }
-  for (const n of niks) {
-    const d = dates.find((x) => !checkNik(n, x, k.jk).length);
-    if (d) { nik = n; k.tglLahir = d; ragu = false; break; }
-  }
-  return { ...k, nik, ragu, namaRagu };
+
+  const jk = first('jk');
+  return { ...k, jk, namaRagu, alamat: joinAddress(k), ...chooseNik(reads, jk, page) };
 }
 
 // Ejaan dari folio dipakai hanya bila isinya sama (beda paling banyak 2 huruf), bukan versi singkatnya.
@@ -294,34 +292,6 @@ export const tidyName = (nama, namaTamu) => {
   const [a, b] = [letters(nama), letters(namaTamu)];
   return !/['’]/.test(nama) && b.length > 5 && Math.abs(a.length - b.length) < 3 && distance(a, b) <= 2 ? namaTamu.toUpperCase() : nama;
 };
-
-// Semua potongan nilai alamat: di kolom kanan, di antara baris jenis kelamin dan RT/RW (bisa dua baris).
-export function streetBoxes(boxes) {
-  const rt = boxes.find((b) => /^\s*RT/.test(b.text));
-  const jk = boxes.find((b) => /PEREMPUAN|LAKI/i.test(b.text));
-  if (!rt || !jk) return [];
-  const mid = (b) => (b.y + b.y2) / 2, h = rt.y2 - rt.y;
-  return boxes.filter((b) => b.x > rt.x2 && mid(b) > mid(jk) + h * 0.7 && mid(b) < mid(rt) - h * 0.7)
-    .sort((a, b) => (Math.abs(mid(a) - mid(b)) < h * 0.5 ? a.x - b.x : a.y - b.y));
-}
-
-// Letak sekumpulan kotak teks di gambar halaman, dalam persen, untuk sorotan di layar.
-// asal: letak dan pembesaran potongan kartu bila teksnya dibaca dari potongan.
-export function toMark(boxes, width, height, asal = { x: 0, y: 0, scale: 1 }) {
-  if (!boxes?.length) return null;
-  const pad = Math.min(...boxes.map((b) => b.y2 - b.y)) * 0.15;
-  const x = Math.min(...boxes.map((b) => b.x)) - pad, y = Math.min(...boxes.map((b) => b.y)) - pad;
-  const x2 = Math.max(...boxes.map((b) => b.x2)) + pad, y2 = Math.max(...boxes.map((b) => b.y2)) + pad;
-  const pct = (v, total) => (v / asal.scale / total) * 100;
-  return { x: pct(x + asal.x * asal.scale, width), y: pct(y + asal.y * asal.scale, height), w: pct(x2 - x, width), h: pct(y2 - y, height) };
-}
-
-// Kotak yang memuat sebuah nilai (ID pemesanan, nomor paspor/SIM, nama), tanpa peduli spasi dan tanda baca.
-export function boxWith(boxes, value) {
-  const bersih = (s) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const cari = bersih(value);
-  return cari.length < 4 ? undefined : boxes.find((b) => bersih(b.text).includes(cari));
-}
 
 // Perbaiki per kata dari folio: satu huruf salah pada kata yang sama panjang, atau dua kata yang menempel.
 // Folio diketik manual dan bisa salah juga, jadi setiap penggantian ditandai untuk dicek.

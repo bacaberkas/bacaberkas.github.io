@@ -1,18 +1,12 @@
 // Satu PDF -> satu baris data tamu: render tiap halaman, OCR, lalu uraikan. Semua di memori.
-import { pageType, ktpScore, buildRecord, cardBox, findIdPage, toMark, boxWith } from './parser.js';
-import { read, nikCrop, rereadLines, rereadSim } from './ocr.js';
+import { pageType, ktpScore, buildRecord, findIdPage } from './parser.js';
+import { cardBox, toMark, boxWith } from './kotak.js';
+import { read, newCanvas, toGray, nikCrop, rereadLines, rereadSim } from './ocr.js';
+import { loadRegions } from './wilayah.js';
 
-
-// Daftar nama wilayah untuk mengoreksi salah baca; tanpa berkas ini program tetap jalan.
-const wilayah = fetch('vendor/wilayah.json').then((r) => r.json()).then((j) => j.data).catch(() => null);
+loadRegions(); // diunduh lebih awal; bila gagal, dicoba lagi di tiap file
 
 const PAGE_SIZE = 1600; // sisi terpanjang halaman, piksel
-
-function newCanvas(width, height) {
-  const c = document.createElement('canvas');
-  c.width = width; c.height = height;
-  return c;
-}
 
 async function render(page) {
   const base = page.getViewport({ scale: 1 });
@@ -56,13 +50,6 @@ async function zoomCard(found) {
   return ktpScore(next.text) >= ktpScore(found.text) ? { canvas: c, asal: { x: box.x, y: box.y, scale: 2 }, ...next } : found;
 }
 
-// Latar KTP berwarna terang di salah satu kanal; teks hitam gelap di semua kanal.
-function dropBackground(g, c) {
-  const img = g.getImageData(0, 0, c.width, c.height), p = img.data;
-  for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = Math.max(p[i], p[i + 1], p[i + 2]);
-  g.putImageData(img, 0, 0);
-}
-
 // KTP dibaca ulang dengan beberapa olahan gambar, plus potongan foto untuk dicocokkan mata.
 async function readKtpExtras(canvas, boxes) {
   const alts = [];
@@ -71,7 +58,8 @@ async function readKtpExtras(canvas, boxes) {
     const g = c.getContext('2d');
     g.filter = filter;
     g.drawImage(canvas, 0, 0, c.width, c.height);
-    if (colourDrop) dropBackground(g, c);
+    // Latar KTP berwarna terang di salah satu kanal; teks hitam gelap di semua kanal.
+    if (colourDrop) toGray(c, Math.max);
     alts.push((await read(c)).text);
   }
   return { alts, nikFoto: nikCrop(canvas, boxes), ...await rereadLines(canvas, boxes) };
@@ -115,7 +103,7 @@ export async function readPdf(name, bytes, onPage) {
       const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.9));
       pages.push({ type, text, ...extra, boxes: found.boxes, asal: found.asal, width: canvas.width, height: canvas.height, url: URL.createObjectURL(blob) });
     }
-    const record = buildRecord(name, pages, await wilayah);
+    const record = buildRecord(name, pages, await loadRegions());
     return { ...record, marks: findMarks(record, pages), pages };
   } catch (e) {
     release(pages);

@@ -1,7 +1,8 @@
 // Semua data di sini fiktif.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pageType, parseKtp, parsePassport, parseVoucher, checkNik, mrzDigit, sameName, buildRecord, warnings, tidyName, ktpScore, reviewGroup, cardBox, streetBoxes, toMark, boxWith } from '../parser.js';
+import { pageType, parseKtp, parsePassport, parseVoucher, checkNik, mrzDigit, sameName, buildRecord, warnings, tidyName, ktpScore, reviewGroup } from '../parser.js';
+import { cardBox, streetBoxes, toMark, boxWith, nikBox, nameBoxes, addressArea, ktpRows } from '../kotak.js';
 
 const ktp = `PROVINSI CONTOH
 KOTA FIKTIF
@@ -274,4 +275,74 @@ test('mencari kotak yang memuat nilai', () => {
   assert.equal(boxWith(boxes, '1000000001'), boxes[1]);
   assert.equal(boxWith(boxes, '999999'), undefined);
   assert.equal(boxWith(boxes, ''), undefined);
+});
+
+// Kartu fiktif lengkap: tiap baris berisi label dan nilai yang terpisah.
+const kartuPenuh = [
+  kotak('PROVINSI JAWA CONTOH', 150, 0), kotak('KABUPATEN FIKTIF', 160, 30),
+  kotak('NIK', 0, 60), kotak(': 9901015708900001', 200, 60),
+  kotak('Nama', 0, 90), kotak(': SITI CONTOH', 200, 90),
+  kotak('Tempat/Tgl Lahir', 0, 120), kotak(': FIKTIF, 17-08-1990', 200, 120),
+  kotak('Jenis kelamin', 0, 150), kotak(': PEREMPUAN', 200, 150),
+  kotak('Alamat', 0, 180), kotak(': PERUM CONTOH INDAH', 200, 180),
+  kotak('RT/RW', 40, 210), kotak(': 001/007', 200, 210),
+  kotak('Kel/Desa', 40, 240), kotak(': SUKAFIKTIF', 200, 240),
+  kotak('Kecamatan', 40, 270), kotak(': CONTOHAN', 200, 270),
+  kotak('Berlaku Hingga', 0, 330), kotak('17-08-2017', 600, 330),
+];
+const teks = (baris) => Object.fromEntries(Object.entries(baris).map(([k, b]) => [k, Array.isArray(b) ? b.map((x) => x.text) : b?.text]));
+const ganti = (lama, baru) => kartuPenuh.map((b) => (b.text === lama ? { ...b, text: baru } : b));
+const tanpa = (...isi) => kartuPenuh.filter((b) => !isi.includes(b.text));
+
+test('baris KTP: setiap bagian ditemukan di tempatnya', () => {
+  assert.deepEqual(teks(ktpRows(kartuPenuh)), {
+    nik: ': 9901015708900001', nama: ': SITI CONTOH', jalan: ': PERUM CONTOH INDAH', jalanDua: undefined, rt: ': 001/007',
+    lahir: ': FIKTIF, 17-08-1990', kel: ': SUKAFIKTIF', kec: ': CONTOHAN', kota: 'KABUPATEN FIKTIF',
+  });
+});
+
+test('baris KTP: nama yang menyatu dengan labelnya, dan tanpa NIK nama tidak ditebak', () => {
+  assert.equal(ktpRows([...tanpa('Nama', ': SITI CONTOH'), kotak('Nama: SITI CONTOH', 0, 90)]).nama.text, 'Nama: SITI CONTOH');
+  const r = ktpRows(tanpa(': 9901015708900001'));
+  assert.equal(r.nik, undefined);
+  assert.equal(r.nama, undefined);
+});
+
+test('baris KTP: jalan berawalan JL diutamakan, tanpa label RT tidak ditebak', () => {
+  assert.equal(ktpRows(ganti(': PERUM CONTOH INDAH', ': JL. FIKTIF 9')).jalan.text, ': JL. FIKTIF 9');
+  assert.equal(ktpRows(tanpa('RT/RW')).jalan, undefined);
+});
+
+test('baris KTP: RT/RW yang rusak dicari lewat labelnya', () => {
+  assert.equal(ktpRows(ganti(': 001/007', ': 001007')).rt.text, ': 001007');
+});
+
+test('baris KTP: alamat dua baris diambil semua potongannya', () => {
+  assert.deepEqual(teks(ktpRows(kartu)).jalanDua, [': PRM CONTOH III JL.FIKTIF BLK', 'B/04']);
+});
+
+test('nama dua baris: lanjutannya ikut, baris Tempat Lahir tidak', () => {
+  const nama = kotak(': SITI CONTOH', 200, 90), lanjut = kotak('PUTRI FIKTIF', 205, 112);
+  assert.deepEqual(nameBoxes([nama, lanjut], nama), [nama, lanjut]);
+  assert.deepEqual(nameBoxes([nama, kotak('Tempat Lahir', 205, 112)], nama), [nama]);
+  assert.deepEqual(nameBoxes([], undefined), []);
+});
+
+test('area alamat: hanya nilainya, dari jalan sampai kecamatan', () => {
+  const nilai = [': PERUM CONTOH INDAH', ': 001/007', ': SUKAFIKTIF', ': CONTOHAN'];
+  const a = addressArea(kartuPenuh);
+  assert.deepEqual([...new Set(a.isi.map((b) => b.text))], nilai);
+  assert.ok(a.x > 100 && a.y > 165 && a.y2 < 300);
+  // Label Alamat tidak terbaca: baris jalan di atas RT tetap masuk.
+  assert.ok(addressArea(tanpa('Alamat')).y <= 180);
+  assert.equal(addressArea(tanpa('Kecamatan')), null);
+});
+
+test('area alamat: label dan nilai dalam satu kotak memakai seluruh barisnya', () => {
+  const satu = [kotak('Alamat : JL. FIKTIF 9', 0, 180), kotak('RT/RW : 001/007', 0, 210), kotak('Kecamatan : CONTOHAN', 0, 240)];
+  assert.deepEqual(addressArea(satu).isi, satu);
+});
+
+test('kotak NIK: minimal 14 angka', () => {
+  assert.equal(nikBox([kotak('17-08-1990', 0, 0), kotak('99010157089000', 0, 30)]).text, '99010157089000');
 });

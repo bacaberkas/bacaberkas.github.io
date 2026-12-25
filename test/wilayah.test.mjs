@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fixRegion } from '../wilayah.js';
+import { fixRegion, loadRegions } from '../wilayah.js';
 
 // Data fiktif.
 const data = [['JAWA CONTOH', [['KOTA FIKTIF', [['SUKAMAJU', 'SUKA CONTOH|TANAH MERDEKA'], ['SUKAMUNDUR', 'PERCOBAAN']]]]]];
@@ -17,4 +17,16 @@ test('yang terlalu beda tidak diubah', () => {
 
 test('kecamatan cocok, kelurahan kacau: kelurahan dibiarkan', () => {
   assert.equal(fixRegion({ kel: 'QQQQQQ', kec: 'SUKAMUNDUK', kota: 'KOTAFIKTIF', prov: '' }, data).kel, 'QQQQQQ');
+});
+
+test('daftar wilayah yang gagal diunduh dicoba lagi, yang berhasil diingat', async () => {
+  let panggilan = 0;
+  const asli = globalThis.fetch;
+  globalThis.fetch = async () => { if (++panggilan === 1) throw new Error('putus'); return { json: async () => ({ data: ['isi'] }) }; };
+  try {
+    assert.equal(await loadRegions(), null);
+    assert.deepEqual(await loadRegions(), ['isi']);
+    assert.deepEqual(await loadRegions(), ['isi']);
+    assert.equal(panggilan, 2);
+  } finally { globalThis.fetch = asli; }
 });

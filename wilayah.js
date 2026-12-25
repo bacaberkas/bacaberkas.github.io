@@ -1,4 +1,4 @@
-// Koreksi nama wilayah hasil OCR memakai daftar resmi. Fungsi murni.
+// Koreksi nama wilayah hasil OCR memakai daftar resmi.
 // data: [[provinsi, [[kota, [[kecamatan, "desa|desa"]]]]]]
 const squash = (s = '') => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
@@ -51,4 +51,11 @@ export function fixRegion(region, data) {
   }
   const hit = only(pairs) ?? (kec && scoped ? only(near.filter((n) => n.score <= 0.25)) : null);
   return hit ? { kel: hit.kel ?? kel, kec: hit.kec, kota: hit.kota, prov: hit.prov } : region;
+}
+
+// Diunduh sekali lalu diingat. Gagal: null (program tetap jalan tanpa koreksi) dan panggilan berikutnya mencoba lagi.
+let regions;
+export function loadRegions() {
+  regions ??= fetch('vendor/wilayah.json').then((r) => r.json()).then((j) => j.data).catch(() => { regions = undefined; return null; });
+  return regions;
 }

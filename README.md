@@ -43,6 +43,22 @@ Nama wilayah: `vendor/wilayah.json`, diolah dari github.com/cahyadsn/wilayah (MI
 
     npm test
 
+GitHub menjalankan tes yang sama setiap ada push atau pull request (`.github/workflows/tes.yml`).
+
+## PaddleOCR (`vendor/paddle`)
+
+| Berkas | Asal |
+|---|---|
+| `paddle.mjs`, `assets/worker-entry-*.js` | npm `@paddleocr/paddleocr-js` 0.4.2 (`paddle.mjs` = `dist/index.mjs` yang sudah dibundel) |
+| `ort/ort-wasm-simd-threaded.jsep.*` | npm `onnxruntime-web` 1.31.1, folder `dist` (JS di dalam PaddleOCR dibangun dengan 1.24.3; pasangan ini sudah diuji jalan) |
+| `det.tar`, `rec.tar` | Model `PP-OCRv6_small_det` dan `PP-OCRv6_small_rec` |
+
+Hanya varian `jsep` yang dipakai, baik dengan WebGPU maupun prosesor; varian `ort-wasm` lain tidak perlu disalin.
+Aturan `'unsafe-eval'` di `index.html` dibutuhkan OpenCV di dalam PaddleOCR (`new Function`).
+
+Memperbarui: ganti semua berkas di atas dari versi yang sepasang, sesuaikan nama `worker-entry-*` di `ocr.js`,
+lalu baca `test/contoh.pdf` di Chrome dan pastikan datanya tetap sama.
+
 ## Susunan kode
 
 | Berkas | Isi |
@@ -50,7 +66,10 @@ Nama wilayah: `vendor/wilayah.json`, diolah dari github.com/cahyadsn/wilayah (MI
 | `app.js` | Tampilan dan tombol |
 | `reader.js` | PDF menjadi satu baris data |
 | `ocr.js` | PaddleOCR dan potongan foto |
-| `parser.js`, `wilayah.js` | Teks menjadi data (fungsi murni, dites) |
+| `kotak.js` | Letak kotak teks menjadi baris KTP dan sorotan (fungsi murni, dites) |
+| `parser.js`, `wilayah.js` | Teks menjadi data (dites) |
 | `drive.js` | Google Drive |
 | `i18n.js` | Terjemahan Inggris; teks Indonesia di kode menjadi kuncinya |
+| `theme.js` | Tema terang dan gelap |
+| `stats.js` | Statistik pemakaian anonim (Umami), tanpa data tamu |
 | `xlsx.js` | Penulis Excel |
