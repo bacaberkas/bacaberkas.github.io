@@ -1,5 +1,9 @@
 // Fungsi murni: letak kotak teks hasil OCR -> baris, bagian KTP, dan sorotan. Kotak: { text, x, y, x2, y2 }.
 
+// Label RT/RW sering salah eja: "RTFW", "AT/EW", "R1/RW".
+const LABEL_KEC = /^\s*K[ea]c/i; // "Kacamatan"
+const LABEL_RT = /^\s*(RT|[RA][TI1]\W{0,2}[A-Z]?W)/i;
+
 // Potongan teks digabung menjadi baris: yang tingginya sejajar, diurutkan kiri ke kanan.
 export function toLines(items) {
   const boxes = items.map(({ text, poly }) => {
@@ -39,24 +43,35 @@ export function nameBoxes(boxes, nama) {
   return lanjut ? [nama, lanjut] : [nama];
 }
 
+// Baris jalan: diawali JL, atau nilai tepat di atas RT/RW (mis. PERUM ...).
+function streetRow(boxes) {
+  const jl = boxes.find((b) => /(^|:)\s*J[UI]?L\b/.test(b.text));
+  const rt = boxes.find((b) => LABEL_RT.test(b.text));
+  if (jl || !rt) return jl;
+  const h = rt.y2 - rt.y;
+  return boxes.filter((b) => b.x > rt.x2 && b.y < rt.y - h / 2 && b.y > rt.y - h * 2).sort((a, b) => b.y - a.y)[0];
+}
+
 // Bagian Alamat sampai Kecamatan, tanpa label dan pas foto.
 export function addressArea(boxes) {
-  const top = boxes.find((b) => /^\s*A[a-z]{1,3}a[tl]/.test(b.text)) ?? boxes.find((b) => /^\s*RT/.test(b.text));
-  const bottom = boxes.find((b) => /^\s*Kec/i.test(b.text));
+  const top = boxes.find((b) => /^\s*A[a-z]{1,3}a([tl]|[a-z]\b)/.test(b.text)) ?? boxes.find((b) => LABEL_RT.test(b.text));
+  const bottom = boxes.find((b) => LABEL_KEC.test(b.text));
   if (!top || !bottom || bottom.y2 <= top.y) return null;
   const h = top.y2 - top.y;
+  const potongan = streetBoxes(boxes);
+  const jalan = potongan.length ? potongan : [streetRow(boxes)].filter(Boolean);
   const area = boxes.filter((b) => b.y2 > top.y - h * 0.3 && b.y < bottom.y2);
   // Nilai berada di kanan label; batasi lebar supaya pas foto tidak ikut.
   // Label dan nilai yang menyatu dalam satu kotak: ambil seluruh barisnya.
   const kanan = area.filter((b) => b.x > top.x2);
   const values = kanan.length ? kanan : area;
   // Label Alamat tidak terbaca: mulai lebih tinggi agar baris jalan di atas RT tidak terpotong.
-  const atas = /^\s*RT/.test(top.text) ? 1.8 : 0.5;
+  const atas = LABEL_RT.test(top.text) ? 1.8 : 0.5;
   const x = Math.max(0, Math.min(...values.map((b) => b.x)) - h);
-  const y = Math.max(0, Math.min(top.y - h * atas, ...streetBoxes(boxes).map((b) => b.y - h * 0.3)));
+  const y = Math.max(0, Math.min(top.y - h * atas, ...jalan.map((b) => b.y - h * 0.3)));
   // isi: hanya kotak nilainya, untuk sorotan yang pas (tanpa baris jenis kelamin di atasnya).
-  const isi = [...values.filter((b) => (b.y + b.y2) / 2 > top.y), ...streetBoxes(boxes)];
-  return { isi, x, y, x2: Math.max(...[...values, ...streetBoxes(boxes)].map((b) => b.x2)) + h, y2: bottom.y2 + h * 0.3 };
+  const isi = [...new Set([...jalan, ...values.filter((b) => (b.y + b.y2) / 2 > top.y && (b.y + b.y2) / 2 < bottom.y2)])];
+  return { isi, x, y, x2: Math.max(...[...values, ...jalan].map((b) => b.x2)) + h, y2: bottom.y2 + h * 0.3 };
 }
 
 // Baris KTP yang dibaca ulang sendirian. Yang tidak ditemukan bernilai undefined.
@@ -71,27 +86,23 @@ export function ktpRows(boxes) {
   const tanpaLabel = (b) => b.text.replace(/^[A-Za-z]{3,6}\s*(?=:)/, '');
   const nama = nik && boxes.filter((b) => b.y > nik.y2 - (nik.y2 - nik.y) * 0.3 && /^[:\s]*[A-Z .,'’]{4,}$/.test(tanpaLabel(b)))
     .sort((a, b) => a.y - b.y)[0];
-  // Baris jalan: diawali JL, atau nilai tepat di atas RT/RW (mis. PERUM ...).
-  const labelRt = boxes.find((b) => /^\s*RT/.test(b.text));
-  const jalan = boxes.find((b) => /(^|:)\s*J[UI]?L\b/.test(b.text))
-    ?? (labelRt && boxes.filter((b) => b.x > labelRt.x2 && b.y < labelRt.y - (labelRt.y2 - labelRt.y) / 2 && b.y > labelRt.y - (labelRt.y2 - labelRt.y) * 2)
-      .sort((a, b) => b.y - a.y)[0]);
+  const jalan = streetRow(boxes);
   const bagian = streetBoxes(boxes);
   return {
     nik, nama, jalan,
     // Alamat dua baris: semua potongannya, untuk dibaca satu per satu lalu digabung.
     jalanDua: bagian.length > 1 && bagian.at(-1).y - bagian[0].y > (bagian[0].y2 - bagian[0].y) * 0.6 ? bagian : null,
-    rt: boxes.find((b) => /\d{3}\s*[\/:]\s*\d{3}/.test(b.text)) ?? after(/^\s*[RA][TI1]\W{0,2}[RA]?W/i),
+    rt: boxes.find((b) => /\d{3}\s*[\/:]\s*\d{3}/.test(b.text)) ?? after(LABEL_RT),
     lahir: boxes.filter((b) => /\d{2}\W{0,2}\d{2}\W{1,2}(19|20)\d{2}/.test(b.text)).sort((a, b) => a.y - b.y)[0],
-    kel: after(/^\s*Ke.{0,3}D/i),
-    kec: after(/^\s*Kec/i),
+    kel: after(/^\s*K[ea].{0,3}D/i),
+    kec: after(LABEL_KEC),
     kota: boxes.find((b) => /^\s*(KOTA|KABUPATEN)/i.test(b.text)),
   };
 }
 
 // Semua potongan nilai alamat: di kolom kanan, di antara baris jenis kelamin dan RT/RW (bisa dua baris).
 export function streetBoxes(boxes) {
-  const rt = boxes.find((b) => /^\s*RT/.test(b.text));
+  const rt = boxes.find((b) => LABEL_RT.test(b.text));
   const jk = boxes.find((b) => /PEREMPUAN|LAKI/i.test(b.text));
   if (!rt || !jk) return [];
   const mid = (b) => (b.y + b.y2) / 2, h = rt.y2 - rt.y;

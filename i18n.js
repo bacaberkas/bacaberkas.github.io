@@ -92,6 +92,7 @@ export const EN = {
   'Nama di dokumen beda dengan tamu "{kutipan}"': 'Name on the document differs from guest "{kutipan}"',
   'Nama tidak terbaca': 'Name not readable',
   'Nama meragukan: cocokkan dengan foto': 'Name is uncertain: compare it with the photo',
+  'Alamat meragukan: cocokkan dengan foto': 'Address uncertain: compare with the photo',
   'Nama daerah belum dikoreksi (daftar wilayah gagal dimuat): cocokkan alamat dengan foto': 'Area names not corrected (the region list failed to load): compare the address with the photo',
   'ID pemesanan tidak terbaca': 'Booking ID not readable',
   'Sudah dicek': 'Checked',

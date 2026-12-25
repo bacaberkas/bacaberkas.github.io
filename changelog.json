@@ -1,6 +1,6 @@
 [
-  {"versi": 48, "tanggal": "25 Des 2026", "judul": "Koreksi nama daerah lebih andal",
-   "berhasil": ["Daftar nama daerah yang gagal dimuat dicoba lagi di file berikutnya; bila tetap gagal, muncul peringatan di data tamu"]},
+  {"versi": 48, "tanggal": "25 Des 2026", "judul": "Alamat lebih teliti",
+   "berhasil": ["Alamat dan nama yang bacaannya tidak kompak diberi tanda meragukan", "Kelurahan, kecamatan, dan sorotan alamat tetap ditemukan walau tulisan labelnya rusak", "Daftar nama daerah yang gagal dimuat dicoba lagi di file berikutnya; bila tetap gagal, muncul peringatan di data tamu"]},
   {"versi": 47, "tanggal": "24 Des 2026", "judul": "Tampilan baru",
    "berhasil": ["Halaman cek memuat daftar tamu, dokumen, dan data dalam satu layar", "Klik kolom NIK, Nama, Alamat, atau ID Pemesanan: tulisannya disorot di foto", "File PDF bisa ditaruh langsung ke halaman awal", "Halaman hasil punya filter dengan jumlah tamu, dan di HP tampil sebagai kartu"],
    "belum": ["Sorotan belum dicoba pada foto KTP asli; bila letaknya tidak diketahui, sorotan tidak muncul"]},

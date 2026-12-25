@@ -356,3 +356,47 @@ test('daftar wilayah gagal dimuat: diperingatkan sampai dicek, hanya untuk KTP',
   assert.ok(!ada(buildRecord('1 X.pdf', ktp, [])));
   assert.ok(!ada(buildRecord('1 X.pdf', [{ type: 'folio', text: 'GUEST FOLIO' }], null)));
 });
+
+test('label Alamat dan RT/RW yang rusak tetap dikenali', () => {
+  const rusak = kartuPenuh.map((b) => ({ ...b, text: { Alamat: 'Alamaa', 'RT/RW': 'AT/EW' }[b.text] ?? b.text }));
+  assert.equal(ktpRows(rusak).jalan.text, ': PERUM CONTOH INDAH');
+  assert.deepEqual(streetBoxes(rusak).map((b) => b.text), [': PERUM CONTOH INDAH']);
+  assert.deepEqual(addressArea(rusak), addressArea(kartuPenuh));
+  // Label Agama tidak boleh dianggap Alamat.
+  assert.equal(addressArea([kotak('Agama', 0, 100), kotak(': X', 200, 100), kotak('Kecamatan', 0, 130)]), null);
+});
+
+test('label Kel/Desa dan Kecamatan yang rusak tetap dikenali', () => {
+  const rusak = kartuPenuh.map((b) => ({ ...b, text: { 'Kel/Desa': 'Kal/Desa', Kecamatan: 'Kacamatan' }[b.text] ?? b.text }));
+  assert.equal(ktpRows(rusak).kel.text, ': SUKAFIKTIF');
+  assert.equal(ktpRows(rusak).kec.text, ': CONTOHAN');
+  assert.deepEqual(addressArea(rusak), addressArea(kartuPenuh));
+  assert.match(tamu('X', 'SITI', { text: 'NIK : 9901015708900001\nKal/Desa : SUKAFIKTIF\nKacamatan : CONTOHAN' }).alamat, /SUKAFIKTIF, CONTOHAN/);
+});
+
+test('area alamat: baris jalan ikut disorot walau label Alamat dan jenis kelamin rusak', () => {
+  const rusak = tanpa('Alamat', ': PEREMPUAN');
+  assert.ok(addressArea(rusak).isi.some((b) => b.text === ': PERUM CONTOH INDAH'));
+});
+
+test('nama dan jalan ditandai meragukan bila bacaannya tidak ada yang sama', () => {
+  const baca = (nama, jalan) => `NIK : 9901015708900001\nNama : ${nama}\nTempat/Tgl Lahir : X, 17-08-1990\nAlamat : ${jalan}\nRT/RW : 001/002`;
+  const buat = (n, j) => buildRecord('1 X.pdf', [{ type: 'ktp', text: baca(n[0], j[0]), alts: [baca(n[1], j[1]), baca(n[2], j[2])] }]);
+  const sama = buat(['SITI CONTOH', 'SITI CONTOH', 'SITI CONTCH'], ['JL. MAWAR 3', 'MAWAR 3', 'JL. MAVAR 8']);
+  assert.ok(!sama.namaRagu && !sama.alamatRagu);
+  const beda = buat(['SITI CONTOH', 'SITI CONTCH', 'SITI GONTOH'], ['MAWAR 3', 'MAVAR 8', 'NAWAR B']);
+  assert.ok(beda.namaRagu && beda.alamatRagu);
+  assert.ok(warnings(beda).includes('Alamat meragukan: cocokkan dengan foto'));
+  assert.equal(reviewGroup(beda), 'perlu');
+  assert.ok(!warnings({ ...beda, checked: true }).some((w) => /meragukan: cocokkan/.test(w)));
+});
+
+test('Nama jalan: JL yang menempel di baris bacaan ulang dipisahkan', () => {
+  const r = tamu('X', 'SITI', { text: 'NIK : 9901015708900001\nAlamat : JL.FIKTIF RAYA 9', jalanBaris: 'JLFIKTIF RAYA NO 9', jalanDua: true });
+  assert.match(r.alamat, /^JL\. FIKTIF RAYA NO 9/);
+});
+
+test('area alamat: baris Agama di foto miring tidak ikut disorot', () => {
+  const miring = [...kartuPenuh, kotak('Agama', 0, 300), { ...kotak(': CONTOH', 200, 288), y2: 308 }];
+  assert.ok(!addressArea(miring).isi.some((b) => b.text === ': CONTOH'));
+});

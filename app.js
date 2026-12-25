@@ -235,6 +235,7 @@ function show(i) {
       // NIK yang sudah diketik ulang tidak lagi dianggap meragukan.
       if (key === 'nik') r.nikRagu = false;
       if (key === 'nama') r.namaRagu = false;
+      if (key === 'alamat') r.alamatRagu = false;
       showWarnings(); updateHeader();
     };
     const copy = Object.assign(document.createElement('button'), { textContent: 'Copy', onclick: async () => { copy.textContent = await toClipboard(input.value) ? t('Tersalin') : t('Gagal'); } });

@@ -113,8 +113,8 @@ export function parseKtp(text) {
   // Label sering salah eja ("Alamal", "RTFW", "KeVDosa"), jadi polanya dibuat longgar.
   const jalan = spaceStreet(value(text, 'A[a-z]{1,3}a[tl]').replace(/^(J[UI]?L(\b\.?\s*|(?=[A-Z]{3}))|L\s+(?=[A-Z]{3}))/i, 'JL. '));
   const rt = value(text, 'RT.{0,3}?W{1,2}') || (text.match(/(?<!\d)\d{3}\s*[\/:]\s*\d{3}(?!\d)/)?.[0] ?? '');
-  const kel = value(text, 'Ke[a-z]{0,2}\\W?D[a-z]{2,3}');
-  const kec = value(text, 'Kec[a-z.]{4,7}');
+  const kel = value(text, 'K[ea][a-z]{0,2}\\W?D[a-z]{2,3}');
+  const kec = value(text, 'K[ea]c[a-z.]{4,7}');
   const { kota, prov } = parseRegion(text);
   const alamat = joinAddress({ jalan, rt, kel, kec, kota, prov });
   return { jalan, rt, kel, kec, kota, prov, nik, nama: value(text, 'Nam[a-z]'), nama2: secondLine(text), tglLahir: lahir, jk, alamat };
@@ -239,7 +239,7 @@ function chooseName(lama, baris = '') {
 
 // Baris yang dibaca ulang mempertahankan spasinya, jadi dipakai bila isinya sama atau lebih lengkap.
 function chooseStreet(lama, lainnya, page) {
-  const ulang = spaceStreet(lineValue(page.jalanBaris).replace(/^J[UI]?L\b\.?\s*/i, 'JL. '));
+  const ulang = spaceStreet(lineValue(page.jalanBaris).replace(/^J[UI]?L(\b\.?\s*|(?=[A-Z]{3}))/i, 'JL. '));
   const [a, b] = [bare(lama), bare(ulang)];
   const pakaiUlang = ulang && (page.jalanDua || !a || (a === b && spaces(ulang) >= spaces(lama)) || lostLetters(a, b) || lostLetters(b, a));
   const jalan = pakaiUlang ? ulang : lama;
@@ -262,6 +262,10 @@ function chooseNik(reads, jk, page) {
   return { nik, tglLahir, ragu: Boolean(nik) };
 }
 
+// Minimal dua bacaan berisi sama. Tanpa bacaan ulang (tidak ada `alts`) tidak dinilai.
+const agreed = (page, nilai, bacaan, inti) => !page.alts || !nilai || bacaan.filter((v) => inti(v ?? '') === inti(nilai)).length >= 2;
+const streetCore = (s) => bare(s).replace(/^JL/, '');
+
 // Gabungkan beberapa bacaan satu KTP (`alts` = olahan gambar lain); alamat dipilih per bagian.
 function readKtp(page, wilayah) {
   const reads = [page.text, ...(page.alts ?? [])].map(parseKtp);
@@ -277,13 +281,17 @@ function readKtp(page, wilayah) {
   k.rt = often([k.rt, ...reads.slice(1).map((r) => r.rt), ...(page.rtBaris ?? [])].map(rtRw)) || k.rt;
   Object.assign(k, fixRegion({ kel: k.kel, kec: k.kec, kota: k.kota, prov: k.prov }, wilayah));
 
+  const alamatRagu = !agreed(page, k.jalan, [...reads.map((r) => r.jalan), lineValue(page.jalanBaris)], streetCore);
+
   const { nama, namaRagu } = chooseName(reads[0].nama, page.namaBaris);
   k.nama = nama || first('nama');
   const second = first('nama2');
   if (k.nama && second && !bare(k.nama).includes(bare(second))) k.nama = `${k.nama} ${second}`;
 
+  const namaSama = agreed(page, nama, [...reads.map((r) => r.nama), lineValue(page.namaBaris)], letters) && agreed(page, second, reads.map((r) => r.nama2), letters);
+
   const jk = first('jk');
-  return { ...k, jk, namaRagu, alamat: joinAddress(k), ...chooseNik(reads, jk, page) };
+  return { ...k, jk, namaRagu: namaRagu || !namaSama, alamatRagu, alamat: joinAddress(k), ...chooseNik(reads, jk, page) };
 }
 
 // Ejaan dari folio dipakai hanya bila isinya sama (beda paling banyak 2 huruf), bukan versi singkatnya.
@@ -332,6 +340,7 @@ export function buildRecord(fileName, pages, wilayah) {
     ota: voucher.ota ?? '',
     mrzWarn: id.warn ?? [],
     nikRagu: id.ragu ?? false,
+    alamatRagu: id.alamatRagu ?? false,
     tanpaWilayah: idPage?.type === 'ktp' && wilayah === null, // null: daftar wilayah gagal diunduh
     nikFoto: idPage?.nikFoto ?? '',
     namaFoto: idPage?.namaFoto ?? '',
@@ -353,6 +362,7 @@ export function warnings(r) {
   if (r.nama && r.namaTamu && !sameName(r.nama, r.namaTamu)) out.push(`Nama di dokumen beda dengan tamu "${r.namaTamu}"`);
   if (!r.nama) out.push('Nama tidak terbaca');
   else if (r.namaRagu && !r.checked) out.push('Nama meragukan: cocokkan dengan foto');
+  if (r.alamatRagu && !r.checked) out.push('Alamat meragukan: cocokkan dengan foto');
   if (r.tanpaWilayah && !r.checked) out.push('Nama daerah belum dikoreksi (daftar wilayah gagal dimuat): cocokkan alamat dengan foto');
   if (!r.idPesan) out.push('ID pemesanan tidak terbaca');
   return out;
@@ -363,7 +373,7 @@ export function reviewGroup(r) {
   if (!r.jenis) return 'tanpa';
   if (r.checked) return 'aman';
   const ktpRagu = r.jenis === 'ktp' && (checkNik(r.nik, r.tglLahir, r.jk).length || r.alamat.split(', ').length < 7);
-  return !r.nik || r.nikRagu || !r.nama || r.namaRagu || ktpRagu ? 'perlu' : 'aman';
+  return !r.nik || r.nikRagu || !r.nama || r.namaRagu || r.alamatRagu || ktpRagu ? 'perlu' : 'aman';
 }
 
 export const status = (r, terjemah = (s) => s) => [r.checked ? 'Sudah dicek' : 'Belum dicek', ...warnings(r)].map(terjemah).join('; ');
