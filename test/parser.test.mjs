@@ -346,3 +346,13 @@ test('area alamat: label dan nilai dalam satu kotak memakai seluruh barisnya', (
 test('kotak NIK: minimal 14 angka', () => {
   assert.equal(nikBox([kotak('17-08-1990', 0, 0), kotak('99010157089000', 0, 30)]).text, '99010157089000');
 });
+
+test('daftar wilayah gagal dimuat: diperingatkan sampai dicek, hanya untuk KTP', () => {
+  const ada = (r) => warnings(r).some((w) => /daftar wilayah gagal/.test(w));
+  const ktp = [{ type: 'ktp', text: 'NIK : 9901015708900001' }];
+  const r = buildRecord('1 X.pdf', ktp, null);
+  assert.ok(ada(r));
+  assert.ok(!ada({ ...r, checked: true }));
+  assert.ok(!ada(buildRecord('1 X.pdf', ktp, [])));
+  assert.ok(!ada(buildRecord('1 X.pdf', [{ type: 'folio', text: 'GUEST FOLIO' }], null)));
+});

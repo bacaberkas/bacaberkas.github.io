@@ -1,1 +1,1 @@
-{"type":"module","scripts":{"test":"node --test test/*.test.mjs"}}
+{"type":"module","scripts":{"test":"node --test test/*.test.mjs","test:alur":"node --test test/alur.mjs"}}

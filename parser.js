@@ -332,6 +332,7 @@ export function buildRecord(fileName, pages, wilayah) {
     ota: voucher.ota ?? '',
     mrzWarn: id.warn ?? [],
     nikRagu: id.ragu ?? false,
+    tanpaWilayah: idPage?.type === 'ktp' && wilayah === null, // null: daftar wilayah gagal diunduh
     nikFoto: idPage?.nikFoto ?? '',
     namaFoto: idPage?.namaFoto ?? '',
     alamatFoto: idPage?.alamatFoto ?? '',
@@ -352,6 +353,7 @@ export function warnings(r) {
   if (r.nama && r.namaTamu && !sameName(r.nama, r.namaTamu)) out.push(`Nama di dokumen beda dengan tamu "${r.namaTamu}"`);
   if (!r.nama) out.push('Nama tidak terbaca');
   else if (r.namaRagu && !r.checked) out.push('Nama meragukan: cocokkan dengan foto');
+  if (r.tanpaWilayah && !r.checked) out.push('Nama daerah belum dikoreksi (daftar wilayah gagal dimuat): cocokkan alamat dengan foto');
   if (!r.idPesan) out.push('ID pemesanan tidak terbaca');
   return out;
 }

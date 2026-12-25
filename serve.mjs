@@ -16,4 +16,4 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404).end();
   }
-}).listen(5178, '127.0.0.1');
+}).listen(process.env.PORT ?? 5178, '127.0.0.1');

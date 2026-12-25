@@ -41,9 +41,10 @@ Nama wilayah: `vendor/wilayah.json`, diolah dari github.com/cahyadsn/wilayah (MI
 
 ## Tes
 
-    npm test
+    npm test            # fungsi murni, kurang dari satu detik
+    npm run test:alur   # alur utama di Chrome sungguhan: pilih file, baca, cek, hasil, Excel
 
-GitHub menjalankan tes yang sama setiap ada push atau pull request (`.github/workflows/tes.yml`).
+GitHub menjalankan keduanya setiap ada push atau pull request (`.github/workflows/tes.yml`).
 
 ## PaddleOCR (`vendor/paddle`)
 
