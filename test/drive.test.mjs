@@ -1,7 +1,7 @@
 // Nama folder dan file di sini fiktif; fetch ditiru, tidak ada jaringan.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { listFolder } from '../drive.js';
+import { listFolder, login } from '../drive.js';
 
 const F = 'application/vnd.google-apps.folder';
 const tree = {
@@ -24,4 +24,22 @@ test('Drive: PDF di subfolder ikut terbaca, disertai asal foldernya', async () =
 
 test('Drive: folder tanpa PDF di tingkat mana pun ditolak', async () => {
   await assert.rejects(listFolder('kosong', 'token'), /Tidak ada PDF/);
+});
+
+test('Drive: skrip Google dimuat hanya saat login, dan bisa dicoba lagi bila gagal', async () => {
+  const scripts = [];
+  globalThis.document = { createElement: () => ({ remove() {} }), head: { append: (s) => scripts.push(s) } };
+  globalThis.google = { accounts: { oauth2: { initTokenClient: (o) => ({ requestAccessToken: () => o.callback({ access_token: 'token-fiktif' }) }) } } };
+  try {
+    assert.equal(scripts.length, 0);
+    const gagal = login();
+    scripts[0].onerror();
+    await assert.rejects(gagal, /belum termuat/);
+    const berhasil = login();
+    assert.equal(scripts[1].src, 'https://accounts.google.com/gsi/client');
+    scripts[1].onload();
+    assert.equal(await berhasil, 'token-fiktif');
+    assert.equal(await login(), 'token-fiktif');
+    assert.equal(scripts.length, 2);
+  } finally { delete globalThis.document; delete globalThis.google; }
 });

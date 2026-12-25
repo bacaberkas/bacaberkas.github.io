@@ -71,6 +71,7 @@ lalu baca `test/contoh.pdf` di Chrome dan pastikan datanya tetap sama.
 | `parser.js`, `wilayah.js` | Teks menjadi data (dites) |
 | `drive.js` | Google Drive |
 | `i18n.js` | Terjemahan Inggris; teks Indonesia di kode menjadi kuncinya |
+| `bingkai.js` | Menyembunyikan halaman bila dimuat di dalam situs lain |
 | `theme.js` | Tema terang dan gelap |
 | `stats.js` | Statistik pemakaian anonim (Umami), tanpa data tamu |
 | `xlsx.js` | Penulis Excel |

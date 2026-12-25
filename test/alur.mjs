@@ -86,6 +86,9 @@ test('pilih file, baca, cek, hasil, Excel; daftar wilayah gagal lalu pulih', { t
   await send('Page.navigate', { url: `http://127.0.0.1:${PORT}/` });
   await until('halaman awal', () => run("document.readyState === 'complete' && Boolean(document.querySelector('#files')?.onchange)"));
 
+  // Keamanan: tidak ada skrip dari luar sebelum login.
+  assert.deepEqual(await run('[...document.scripts].map((s) => s.src).filter((s) => s && !s.startsWith(location.origin))'), []);
+
   // 1. Daftar wilayah gagal: tetap terbaca, dengan peringatan.
   await choose();
   assert.match(await text('#warnings'), /daftar wilayah gagal dimuat/);

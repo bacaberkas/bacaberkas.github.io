@@ -45,9 +45,20 @@ export async function listFolder(id, token = '') {
   return files.map((f) => ({ name: f.name, folder: f.folder, remote: true, load: async () => (await request(`files/${f.id}?alt=media&supportsAllDrives=true`, token)).arrayBuffer() }));
 }
 
-export function login() {
+// Skrip Google baru dimuat saat tombol login ditekan, supaya tidak ikut berjalan di halaman orang yang tidak login.
+let gsi;
+function loadGoogle() {
+  gsi ??= new Promise((resolve, reject) => {
+    const gagal = () => { gsi = undefined; script.remove(); reject(new Error(t('Login Google belum termuat. Cek internet lalu coba lagi.'))); };
+    const script = Object.assign(document.createElement('script'), { src: 'https://accounts.google.com/gsi/client', onload: resolve, onerror: gagal });
+    document.head.append(script);
+  });
+  return gsi;
+}
+
+export async function login() {
+  await loadGoogle();
   return new Promise((resolve, reject) => {
-    if (!window.google) return reject(new Error(t('Login Google belum termuat. Cek internet lalu coba lagi.')));
     google.accounts.oauth2.initTokenClient({
       client_id: CLIENT_ID,
       scope: 'https://www.googleapis.com/auth/drive.readonly',

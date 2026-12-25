@@ -35,3 +35,13 @@ test('tombol mengganti tema dan pilihan mengalahkan perangkat', () => {
   assert.equal(t.root.dataset.theme, 'dark');
   assert.equal(load({ saved: 'light', dark: true }).root.dataset.theme, 'light');
 });
+
+test('halaman disembunyikan hanya bila dimuat di dalam situs lain', () => {
+  const tampil = (dalamBingkai) => {
+    const self = {}, style = {};
+    runInNewContext(readFileSync(new URL('../bingkai.js', import.meta.url), 'utf8'), { self, top: dalamBingkai ? {} : self, document: { documentElement: { style } } });
+    return style.display;
+  };
+  assert.equal(tampil(false), undefined);
+  assert.equal(tampil(true), 'none');
+});
