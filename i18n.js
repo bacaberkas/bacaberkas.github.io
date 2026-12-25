@@ -5,7 +5,7 @@ export const EN = {
   'Cek': 'Check',
   'Hasil': 'Results',
   'Mulai baru': 'Start over',
-  'Ganti tema terang atau gelap': 'Switch between light and dark theme',
+  'Tema:': 'Theme:', 'Sistem': 'System', 'Terang': 'Light', 'Gelap': 'Dark',
   'Riwayat update': 'Update history',
   'Proses membaca': 'Reading progress',
   'Versi baru tersedia. Download hasil Anda dulu, lalu muat ulang halaman.': 'A new version is available. Download your results first, then reload the page.',

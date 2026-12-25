@@ -1,4 +1,6 @@
 [
+  {"versi": 50, "tanggal": "25 Des 2026", "judul": "Tema ikut sistem",
+   "berhasil": ["Tombol tema punya tiga pilihan: Sistem, Terang, dan Gelap. Pilihan Sistem mengikuti pengaturan terang atau gelap di perangkat Anda"]},
   {"versi": 48, "tanggal": "25 Des 2026", "judul": "Alamat lebih teliti",
    "berhasil": ["Alamat dan nama yang bacaannya tidak kompak diberi tanda meragukan", "Kelurahan, kecamatan, dan sorotan alamat tetap ditemukan walau tulisan labelnya rusak", "Daftar nama daerah yang gagal dimuat dicoba lagi di file berikutnya; bila tetap gagal, muncul peringatan di data tamu"]},
   {"versi": 47, "tanggal": "24 Des 2026", "judul": "Tampilan baru",

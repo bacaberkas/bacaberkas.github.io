@@ -1,16 +1,25 @@
-// Tema terang/gelap. Dimuat di <head> supaya halaman tidak berkedip terang.
-// Yang diingat hanya pilihan tema; sebelum dipilih, ikut pengaturan perangkat.
+// Tema: ikut sistem (awal), terang, atau gelap. Dimuat di <head> supaya halaman tidak berkedip terang.
+// Yang diingat hanya pilihan terang atau gelap; ikut sistem berarti tidak ada yang disimpan.
 {
+  const NEXT = { system: 'light', light: 'dark', dark: 'system' };
   const system = matchMedia('(prefers-color-scheme: dark)');
-  let chosen = null;
-  try { chosen = localStorage.getItem('tema'); } catch { /* penyimpanan diblokir */ }
-  const apply = () => { document.documentElement.dataset.theme = chosen ?? (system.matches ? 'dark' : 'light'); };
+  let choice = 'system';
+  try { choice = localStorage.getItem('tema') ?? 'system'; } catch { /* penyimpanan diblokir */ }
+  if (!Object.hasOwn(NEXT, choice)) choice = 'system';
+  const apply = () => {
+    const root = document.documentElement;
+    root.dataset.choice = choice;
+    root.dataset.theme = choice === 'system' ? (system.matches ? 'dark' : 'light') : choice;
+  };
   apply();
   system.addEventListener('change', apply);
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#theme')) return;
-    chosen = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-    try { localStorage.setItem('tema', chosen); } catch { /* berlaku sampai tab ditutup */ }
+    choice = NEXT[choice];
+    try {
+      if (choice === 'system') localStorage.removeItem('tema');
+      else localStorage.setItem('tema', choice);
+    } catch { /* berlaku sampai tab ditutup */ }
     apply();
   });
 }
