@@ -1,4 +1,6 @@
 [
+  {"versi": 52, "tanggal": "28 Des 2026", "judul": "Gerakan lebih halus",
+   "berhasil": ["Pindah ke halaman cek dan hasil lebih halus, kotak file bereaksi saat PDF diseret ke atasnya, dan label Dicek muncul dengan gerakan kecil"]},
   {"versi": 50, "tanggal": "25 Des 2026", "judul": "Tema ikut sistem",
    "berhasil": ["Tombol tema punya tiga pilihan: Sistem, Terang, dan Gelap. Pilihan Sistem mengikuti pengaturan terang atau gelap di perangkat Anda"]},
   {"versi": 48, "tanggal": "25 Des 2026", "judul": "Alamat lebih teliti",

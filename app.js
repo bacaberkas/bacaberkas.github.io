@@ -307,7 +307,7 @@ $('prev').onclick = () => show(current - 1);
 $('next').onclick = () => show(current + 1);
 $('check').onclick = () => {
   records[current].checked = true;
-  if (current < records.length - 1) show(current + 1);
+  if (current < records.length - 1) { show(current + 1); $('list').children[current - 1].querySelector('.tag').classList.add('baru'); }
   else { updateHeader(); showResults(); }
 };
 const setZoom = (z) => { zoom = Math.min(4, Math.max(0.5, z)); $('sheet').style.width = `${zoom * 100}%`; };

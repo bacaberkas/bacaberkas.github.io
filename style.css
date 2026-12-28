@@ -155,3 +155,18 @@ tbody tr:hover { background:var(--hover); }
   td:nth-child(n+3):nth-child(-n+7)::before { content:attr(data-judul) ": "; color:var(--muted); letter-spacing:0; }
 }
 @media (prefers-reduced-motion:reduce) { #mark { transition:none; } }
+
+/* Gerak kecil: pindah tampilan, file diseret, dan tamu selesai dicek. */
+#review, #results { animation:masuk .2s ease-out; }
+@keyframes masuk { from { opacity:0; } }
+#drop { transition:background-color .15s ease-out, border-color .15s ease-out; }
+#drop svg { transition:transform .2s ease-out; }
+#drop.siap svg { transform:translateY(-6px); }
+#drop.siap > * { pointer-events:none; } /* tanpa ini tampilannya berkedip saat file melewati isi kotak */
+.baru { animation:tanda .3s ease-out; }
+@keyframes tanda { from { opacity:0; transform:scale(.6); } }
+@media (prefers-reduced-motion:reduce) {
+  #drop svg { transition:none; }
+  #drop.siap svg { transform:none; }
+  .baru { animation-name:masuk; }
+}
