@@ -125,5 +125,12 @@ test('pilih file, baca, cek, hasil, Excel; daftar wilayah gagal lalu pulih', { t
   assert.deepEqual(head, ['No Bill', 'Nama Tamu', 'NIK / No Paspor', 'Nama', 'ID Pemesanan', 'OTA', 'Alamat', 'Status']);
   assert.deepEqual([row[2], row[3], row[4], row[6]], ['9901015708900001', 'SITI & CONTOH', '1000000001', fields.alamat]);
   assert.match(row[7], /^Sudah dicek/);
+
+  // 6. Copy semua: rumus di balik tanda kutip dijaga, NIK tetap teks.
+  await run(`{ navigator.clipboard.writeText = async (v) => { window.disalin = v; }; const n = document.getElementById('nama'); n.value = '"=1+1"'; n.oninput(); }`);
+  await click('#copyAll');
+  await until('Copy semua', () => run('Boolean(window.disalin)'), 10000);
+  const disalin = (await run('window.disalin')).split('\n')[1].split('\t');
+  assert.deepEqual([disalin[2], disalin[3]], ["'9901015708900001", `'"=1+1"`]);
   assert.deepEqual(errors, []);
 });

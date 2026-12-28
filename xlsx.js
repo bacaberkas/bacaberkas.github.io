@@ -35,3 +35,7 @@ export function xlsx(rows) {
     ['xl/worksheets/sheet1.xml', `<worksheet xmlns="${NS}/spreadsheetml/2006/main"><cols><col min="1" max="1" width="8" customWidth="1"/><col min="2" max="6" width="24" customWidth="1"/><col min="7" max="7" width="50" customWidth="1"/></cols><sheetData>${sheet}</sheetData></worksheet>`],
   ]), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
+
+// Isi sel untuk ditempel ke Excel/Sheets. Awalan ' menjaga NIK tetap teks dan mencegah isian menjadi rumus;
+// tanda kutip di awal ikut dijaga karena Excel membuangnya, sehingga "=1+1" bisa menjadi rumus.
+export const selTempel = (v) => String(v).replace(/[\t\r\n]+/g, ' ').trim().replace(/^(?=[=+\-@"＝＋－＠]|\d{12,}$)/, "'");

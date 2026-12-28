@@ -3,7 +3,7 @@
 import { findIdPage, warnings, status, reviewGroup } from './parser.js';
 import { readPdf, release } from './reader.js';
 import { folderId, listFolder, login, canOpenPublic, canLogin } from './drive.js';
-import { xlsx } from './xlsx.js';
+import { xlsx, selTempel } from './xlsx.js';
 import { useGpu } from './ocr.js';
 import { track } from './stats.js';
 import { t, tWarning } from './i18n.js';
@@ -320,9 +320,7 @@ $('rotate').onclick = () => {
 };
 $('copyAll').onclick = async () => {
   if (!confirmUnchecked()) return;
-  // Awalan ' menjaga NIK tetap teks saat di-paste ke Excel/Sheets.
-  const clean = (v) => String(v).replace(/[\t\r\n]+/g, ' ').replace(/^(?=[=+\-@])/, "'").replace(/^(?=\d{12,}$)/, "'");
-  const ok = await toClipboard([head(), ...rows()].map((r) => r.map(clean).join('\t')).join('\n'));
+  const ok = await toClipboard([head(), ...rows()].map((r) => r.map(selTempel).join('\t')).join('\n'));
   $('copied').textContent = ok ? t('Tersalin.') : t('Gagal menyalin. Coba lagi.');
 };
 $('download').onclick = () => {
