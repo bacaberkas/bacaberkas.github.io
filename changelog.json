@@ -1,4 +1,6 @@
 [
+  {"versi": 53, "tanggal": "29 Des 2026", "judul": "Tampilan lebih jelas",
+   "berhasil": ["Kuning stabilo sekarang selalu berarti hal yang sama: data yang sedang dicek, di kolom dan di fotonya", "Tombol utama lebih mudah dibedakan dari pilihan biasa, dan pesan selesai tidak lagi berwarna seperti peringatan"]},
   {"versi": 52, "tanggal": "28 Des 2026", "judul": "Gerakan lebih halus",
    "berhasil": ["Pindah ke halaman cek dan hasil lebih halus, kotak file bereaksi saat PDF diseret ke atasnya, dan label Dicek muncul dengan gerakan kecil"]},
   {"versi": 50, "tanggal": "25 Des 2026", "judul": "Tema ikut sistem",
