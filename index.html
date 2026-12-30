@@ -25,7 +25,7 @@
 <body>
 <header>
   <h1>Baca Berkas</h1>
-  <div id="tabs" hidden><button id="showReview">Cek</button><button id="showResults">Hasil</button></div>
+  <div id="tabs" hidden><button id="showReview" aria-keyshortcuts="Alt+1">Cek</button><button id="showResults" aria-keyshortcuts="Alt+2">Hasil</button></div>
   <span id="progress" role="status"></span>
   <button id="reset" hidden>Mulai baru</button>
   <button id="lang" aria-label="Ganti bahasa / Change language"><span lang="id">ID</span><span lang="en">EN</span></button>
@@ -55,7 +55,7 @@
 </dialog>
 
 <main id="start">
-  <h2 class="judul">Baca data tamu dari PDF</h2>
+  <h2 class="judul" id="judul" tabindex="-1">Baca data tamu dari PDF</h2>
   <p>Data hanya ada selama tab ini terbuka. Tidak ada yang disimpan.</p>
   <label id="drop">
     <svg viewBox="0 0 172 150" aria-hidden="true">
@@ -97,6 +97,7 @@
   <details><summary>File apa yang bisa dibaca?</summary><p>PDF hasil scan yang berisi KTP, paspor, atau SIM, serta voucher pemesanan.</p></details>
   <details><summary>Apakah hasilnya pasti benar?</summary><p>Tidak. Foto yang buram atau tertutup bisa salah terbaca. Cocokkan NIK, nama, dan alamat dengan gambar sebelum dipakai.</p></details>
   <details><summary>Kenapa folder Drive saya gagal dibaca?</summary><p>Pastikan aksesnya "Siapa saja yang memiliki link", atau pakai Login Google. Google juga bisa menolak sementara bila unduhan terlalu banyak; pilih PDF dari komputer sebagai gantinya.</p></details>
+  <details><summary>Bisa dipakai dengan keyboard?</summary><p>Bisa. Tab untuk berpindah tombol dan Enter untuk menekannya. Setelah file dibaca: Alt + ↑ / ↓ untuk pindah tamu, Alt + 1 untuk halaman Cek, Alt + 2 untuk halaman Hasil. Di Mac, tombol Alt bernama Option.</p></details>
 </main>
 
 <main id="review" hidden>
@@ -113,13 +114,13 @@
   </section>
   <section class="data" aria-label="Data">
     <div class="tamu">
-      <h2 id="title"></h2>
-      <button id="prev" aria-label="Sebelumnya"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
-      <button id="next" aria-label="Berikutnya"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+      <h2 id="title" tabindex="-1"></h2>
+      <button id="prev" aria-keyshortcuts="Alt+ArrowUp" aria-label="Sebelumnya"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+      <button id="next" aria-keyshortcuts="Alt+ArrowDown" aria-label="Berikutnya"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
     </div>
     <ul id="warnings"></ul>
     <div id="fields"></div>
-    <div class="actions"><button id="check" class="primary">Sudah dicek, lanjut</button></div>
+    <div class="actions"><button id="check" class="primary">Sudah dicek, lanjut</button><p class="pintasan">Alt + ↑ / ↓ untuk pindah tamu</p></div>
   </section>
 </main>
 
@@ -130,9 +131,10 @@
     <button id="download" class="primary">Download Excel</button>
     <span id="copied" role="status"></span>
   </div>
-  <p id="shown" role="status"></p>
+  <p id="shown" role="status" tabindex="-1"></p>
   <div class="scroll"><table id="table"></table></div>
 </main>
+<div id="kabar" class="sr" role="status"></div>
 <script type="module" src="i18n.js"></script>
 <script type="module" src="app.js"></script>
 </body>

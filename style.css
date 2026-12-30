@@ -26,6 +26,7 @@ button.primary { background:var(--accent); border-color:var(--accent); color:var
 .tag.perlu, .tag.tanpa { background:var(--warnbg); color:var(--warn); }
 .tag.dicek { background:var(--okbg); color:var(--ok); }
 :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+[tabindex="-1"]:focus { outline:none; } /* judul: hanya tempat singgah fokus, bukan tombol */
 #loading { padding:8px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
 #loading p { margin:4px 0 0; font-size:13px; font-variant-numeric:tabular-nums; }
 #bar { width:100%; height:10px; accent-color:var(--accent); }
@@ -120,6 +121,8 @@ button.primary { background:var(--accent); border-color:var(--accent); color:var
 #nik, #idPesan { font-variant-numeric:tabular-nums; letter-spacing:.04em; }
 .actions { position:sticky; bottom:0; margin-top:auto; padding:10px 0 16px; background:var(--panel); }
 #check { width:100%; padding:11px; }
+.pintasan { margin:8px 0 -6px; font-size:12px; text-align:center; color:var(--muted); }
+@media (hover:none) { .pintasan { display:none; } }
 
 #results { flex:1; min-height:0; display:flex; flex-direction:column; padding:16px 18px; }
 #filter { display:flex; flex-wrap:wrap; gap:6px; margin-right:auto; }
@@ -132,6 +135,8 @@ th { position:sticky; top:0; background:var(--panel); font-size:13px; font-weigh
 td:nth-child(3) { letter-spacing:.04em; }
 td small { display:block; margin-top:4px; min-width:200px; font-size:12px; color:var(--muted); }
 tbody tr { cursor:pointer; }
+.buka { min-height:0; padding:0; border:0; background:none; text-align:left; font-weight:inherit; }
+.buka:hover:not(:disabled, .primary) { background:none; text-decoration:underline; }
 tbody tr:hover { background:var(--hover); }
 
 @media (max-width:1100px) and (min-width:801px) { #review { grid-template-columns:180px minmax(0,1fr) 320px; } }

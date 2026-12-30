@@ -1,4 +1,6 @@
 [
+  {"versi": 54, "tanggal": "30 Des 2026", "judul": "Lebih mudah dengan keyboard",
+   "berhasil": ["Pintasan baru: Alt + ↑ / ↓ untuk pindah tamu, Alt + 1 untuk Cek, Alt + 2 untuk Hasil (di Mac: Option)", "Posisi keyboard tidak lagi hilang saat pindah halaman", "Pembaca layar menyebut tamu yang sedang dibuka dan membedakan tiap tombol Copy"]},
   {"versi": 53, "tanggal": "29 Des 2026", "judul": "Tampilan lebih jelas",
    "berhasil": ["Kuning stabilo sekarang selalu berarti hal yang sama: data yang sedang dicek, di kolom dan di fotonya", "Tombol utama lebih mudah dibedakan dari pilihan biasa, dan pesan selesai tidak lagi berwarna seperti peringatan"]},
   {"versi": 52, "tanggal": "28 Des 2026", "judul": "Gerakan lebih halus",

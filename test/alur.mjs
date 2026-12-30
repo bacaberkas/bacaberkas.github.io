@@ -126,6 +126,20 @@ test('pilih file, baca, cek, hasil, Excel; daftar wilayah gagal lalu pulih', { t
   assert.deepEqual([row[2], row[3], row[4], row[6]], ['9901015708900001', 'SITI & CONTOH', '1000000001', fields.alamat]);
   assert.match(row[7], /^Sudah dicek/);
 
+  // Keyboard: posisi fokus tidak hilang, pintasan jalan, dan tamu diumumkan ke pembaca layar.
+  const fokus = () => run('document.activeElement.id || document.activeElement.className');
+  const alt = (key, code, windowsVirtualKeyCode) => send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode, modifiers: 1 });
+  await alt('1', 'Digit1', 49);
+  assert.ok(await visible('#review'));
+  await run("document.getElementById('check').focus()");
+  await alt('2', 'Digit2', 50);
+  assert.ok(await visible('#results'));
+  assert.equal(await fokus(), 'shown');
+  await run("document.querySelector('.buka').focus()");
+  await click('.buka');
+  assert.equal(await fokus(), 'title');
+  assert.equal(await run("new Set([...document.querySelectorAll('.field button')].map((b) => b.textContent)).size"), 4);
+
   // 6. Copy semua: rumus di balik tanda kutip dijaga, NIK tetap teks.
   await run(`{ navigator.clipboard.writeText = async (v) => { window.disalin = v; }; const n = document.getElementById('nama'); n.value = '"=1+1"'; n.oninput(); }`);
   await click('#copyAll');

@@ -73,6 +73,7 @@ async function readBatch(sources, from = Math.max(1, Math.floor(+$('from').value
   $('error').textContent = '';
   $('summary').hidden = true;
   const loading = startLoading(batch.length);
+  keepFocus('stop');
   const started = performance.now();
   let refused = 0, blocked = false; // unduhan Drive yang gagal berturut-turut
   for (const [i, s] of batch.entries()) {
@@ -109,6 +110,7 @@ async function readBatch(sources, from = Math.max(1, Math.floor(+$('from').value
   updateHeader();
   refusedByDrive = blocked;
   showSummary();
+  keepFocus($('review').hidden ? $('results').hidden ? 'judul' : 'shown' : 'title');
   track('selesai_baca', { diminta: count(), berhasil: records.length, gagal: failed.length, detik: Math.round((performance.now() - started) / 1000) });
 }
 
@@ -129,6 +131,16 @@ $('more').onclick = () => {
   if (records.length && !confirm(t('Sudah Download Excel? Hasil sesi ini akan dihapus dari layar.'))) return;
   readBatch(all, first + taken);
 };
+
+// Fokus keyboard yang hilang (elemennya disembunyikan, dimatikan, atau diganti) dipindah ke tempat yang masuk akal.
+function keepFocus(id) {
+  const a = document.activeElement;
+  if (a && a !== document.body && !a.disabled && a.checkVisibility()) return false;
+  $(id).focus();
+  return true;
+}
+// Untuk pembaca layar.
+const announce = (text) => { $('kabar').textContent = text; };
 
 function view(name) {
   for (const id of ['start', 'review', 'results']) $(id).hidden = id !== name;
@@ -211,6 +223,8 @@ function showWarnings() {
 }
 
 function show(i) {
+  const field = FIELDS.find(([key]) => key === document.activeElement?.id)?.[0];
+  const changed = current !== i || $('review').hidden;
   current = i;
   const r = records[i];
   view('review');
@@ -238,7 +252,9 @@ function show(i) {
       if (key === 'alamat') r.alamatRagu = false;
       showWarnings(); updateHeader();
     };
-    const copy = Object.assign(document.createElement('button'), { textContent: 'Copy', onclick: async () => { copy.textContent = await toClipboard(input.value) ? t('Tersalin') : t('Gagal'); } });
+    const copyText = Object.assign(document.createElement('span'), { textContent: 'Copy' });
+    const copy = Object.assign(document.createElement('button'), { onclick: async () => { copyText.textContent = await toClipboard(input.value) ? t('Tersalin') : t('Gagal'); announce(`${copyText.textContent}: ${t(label)}`); } });
+    copy.append(copyText, Object.assign(document.createElement('span'), { className: 'sr', textContent: ` ${t(label)}` }));
     box.append(l);
     if (key === 'nama' && r.namaFoto) box.append(Object.assign(document.createElement('img'), { src: r.namaFoto, alt: t('Potongan foto nama'), className: 'nik-foto' }));
     if (key === 'nik' && r.nikFoto) box.append(Object.assign(document.createElement('img'), { src: r.nikFoto, alt: t('Potongan foto NIK'), className: 'nik-foto' }));
@@ -253,6 +269,8 @@ function show(i) {
   showWarnings();
   updateHeader();
   $('list').children[i].scrollIntoView({ block: 'nearest' });
+  if (field) $(field).focus(); // pindah tamu sambil mengisi: tetap di kolom yang sama
+  if (!keepFocus('title') && changed) announce([$('title').textContent, ...warnings(r).map(tWarning)].join('. '));
 }
 
 // Browser bisa menolak menyalin (mis. tab tidak aktif); laporkan hasilnya.
@@ -287,18 +305,19 @@ function showResults() {
   tbody.append(...rows().flatMap((cells, i) => {
     if (only && state(records[i]) !== only) return [];
     const row = tr(cells, 'td');
-    row.tabIndex = 0;
     row.className = state(records[i]);
     // Di HP tabel menjadi kartu; judul kolom diambil dari data-judul.
     [...row.children].forEach((td, n) => { td.dataset.judul = head()[n]; });
     const catatan = warnings(records[i]).map(tWarning).join('; ');
     row.lastChild.replaceChildren(tag(records[i], t(STATES[state(records[i])])), Object.assign(document.createElement('small'), { textContent: catatan }));
     row.onclick = () => show(i);
-    row.onkeydown = (e) => { if (e.key === 'Enter') show(i); };
+    // Tombol sungguhan untuk keyboard dan pembaca layar; kliknya diteruskan ke baris.
+    row.children[1].replaceChildren(Object.assign(document.createElement('button'), { className: 'buka', textContent: cells[1] || cells[0] || i + 1 }));
     return [row];
   }));
   $('table').replaceChildren(thead, tbody);
   $('shown').textContent = t('{n} dari {total} ditampilkan. Excel dan Copy tetap memuat semua.', { n: tbody.children.length, total: records.length });
+  keepFocus('shown');
 }
 
 $('showResults').onclick = showResults;
@@ -310,6 +329,14 @@ $('check').onclick = () => {
   if (current < records.length - 1) { show(current + 1); $('list').children[current - 1].querySelector('.tag').classList.add('baru'); }
   else { updateHeader(); showResults(); }
 };
+// Alt+panah kiri/kanan sengaja tidak dipakai: di Windows itu tombol kembali/maju milik browser.
+document.addEventListener('keydown', (e) => {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !records.length || $('news').open) return;
+  const target = { ArrowUp: $('review').hidden ? '' : 'prev', ArrowDown: $('review').hidden ? '' : 'next', Digit1: 'showReview', Digit2: 'showResults' }[e.code];
+  if (!target) return;
+  e.preventDefault();
+  $(target).click();
+});
 const setZoom = (z) => { zoom = Math.min(4, Math.max(0.5, z)); $('sheet').style.width = `${zoom * 100}%`; };
 $('zoomIn').onclick = () => setZoom(zoom + 0.25);
 $('zoomOut').onclick = () => setZoom(zoom - 0.25);
@@ -342,8 +369,10 @@ $('reset').onclick = () => {
   $('table').replaceChildren();
   $('page').removeAttribute('src');
   $('summary').hidden = true;
+  announce('');
   view('start');
   updateHeader();
+  keepFocus('judul');
 };
 
 function readFiles(files) {
