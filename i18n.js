@@ -7,7 +7,7 @@ export const EN = {
   'Mulai baru': 'Start over',
   'Alt + ↑ / ↓ untuk pindah tamu': 'Alt + ↑ / ↓ to change guest',
   'Bisa dipakai dengan keyboard?': 'Can I use it with a keyboard?',
-  'Bisa. Tab untuk berpindah tombol dan Enter untuk menekannya. Setelah file dibaca: Alt + ↑ / ↓ untuk pindah tamu, Alt + 1 untuk halaman Cek, Alt + 2 untuk halaman Hasil. Di Mac, tombol Alt bernama Option.': 'Yes. Use Tab to move between buttons and Enter to press them. After files are read: Alt + ↑ / ↓ changes guest, Alt + 1 opens the Check page, Alt + 2 opens the Results page. On a Mac, the Alt key is called Option.',
+  'Bisa. Tab untuk berpindah tombol dan Enter untuk menekannya. Setelah file dibaca: Alt + ↑ / ↓ untuk pindah tamu, Alt + 1 untuk halaman Cek, Alt + 2 untuk halaman Hasil. Di Mac, tombol Alt bernama Option. Di Safari, pakai Option + Tab untuk berpindah tombol.': 'Yes. Use Tab to move between buttons and Enter to press them. After files are read: Alt + ↑ / ↓ changes guest, Alt + 1 opens the Check page, Alt + 2 opens the Results page. On a Mac, the Alt key is called Option. In Safari, use Option + Tab to move between buttons.',
   'Tema:': 'Theme:', 'Sistem': 'System', 'Terang': 'Light', 'Gelap': 'Dark',
   'Riwayat update': 'Update history',
   'Proses membaca': 'Reading progress',
