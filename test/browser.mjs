@@ -43,7 +43,7 @@ try {
   const s = await wd('POST', '/session', { capabilities: { alwaysMatch: caps } });
   sesi = `/session/${s.sessionId}`;
   console.log(`${s.capabilities.browserName} ${s.capabilities.browserVersion} di ${s.capabilities.platformName}`);
-  await wd('POST', `${sesi}/url`, { url: `http://localhost:${PORT}/` });
+  await wd('POST', `${sesi}/url`, { url: `http://localhost:${PORT}/index.html` });
   await sampai('halaman', () => run("document.readyState === 'complete' && !!document.getElementById('files').onchange"), 30000).catch(() => {});
   await run(`(fetch('/test/contoh.pdf').then((r) => r.arrayBuffer()).then((b) => {
     const d = new DataTransfer(); for (const n of ['1.pdf','2.pdf','3.pdf']) d.items.add(new File([b], n, { type: 'application/pdf' }));
