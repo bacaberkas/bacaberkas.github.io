@@ -45,9 +45,11 @@ try {
   console.log(`${s.capabilities.browserName} ${s.capabilities.browserVersion} di ${s.capabilities.platformName}`);
   await wd('POST', `${sesi}/url`, { url: `http://localhost:${PORT}/index.html` });
   await sampai('halaman', () => run("document.readyState === 'complete' && !!document.getElementById('files').onchange"), 30000).catch(() => {});
+  await run(`(window.galat = [], addEventListener('error', (e) => galat.push(e.message)), addEventListener('unhandledrejection', (e) => galat.push(String(e.reason) + ' ' + e.reason?.stack)),
+    ['error', 'warn'].forEach((k) => { const asli = console[k]; console[k] = (...a) => { galat.push(k + ': ' + a.map((x) => x?.stack ? x + ' ' + x.stack : String(x)).join(' ')); asli.apply(console, a); }; }), 1)`);
   await run(`(fetch('/test/contoh.pdf').then((r) => r.arrayBuffer()).then((b) => {
     const d = new DataTransfer(); for (const n of ['1.pdf','2.pdf','3.pdf']) d.items.add(new File([b], n, { type: 'application/pdf' }));
-    const f = document.getElementById('files'); f.files = d.files; f.dispatchEvent(new Event('change', { bubbles: true })); }), 1)`);
+    const f = document.getElementById('files'); f.files = d.files; galat.push('file terpasang: ' + f.files.length + ', onchange: ' + typeof f.onchange); f.dispatchEvent(new Event('change', { bubbles: true })); }), 1)`);
   await sampai('semua PDF terbaca', () => run("!document.getElementById('summary').hidden && document.getElementById('title').textContent.includes('/3')"), 180000);
   cek('fokus setelah membaca', await fokus(), 'title');
   await tekan(ALT, TURUN); cek('Alt+bawah ke tamu 2', await nomor(), '2/3');
@@ -68,7 +70,7 @@ try {
   const label = [];
   for (const b of tombol) label.push(await wd('GET', `${sesi}/element/${Object.values(b)[0]}/computedlabel`));
   cek('nama tombol Copy untuk pembaca layar', label, ['Copy NIK / No. Paspor / No. SIM', 'Copy Nama', 'Copy Alamat', 'Copy ID Pemesanan']);
-} catch (e) { gagal++; console.log(`GAGAL ${e.message}`); if (sesi) console.log(await run('document.body.innerText.slice(0, 600)').catch(String)); }
+} catch (e) { gagal++; console.log(`GAGAL ${e.message}`); if (sesi) console.log(await run("JSON.stringify({ galat: window.galat, terlihat: ['start','loading','review','results','summary'].filter((i) => document.getElementById(i)?.checkVisibility()), ringkasan: document.getElementById('summaryText')?.textContent, teks: document.body.innerText.replace(/\\s+/g, ' ').slice(0, 900) })").catch(String)); }
 if (sesi) await wd('DELETE', sesi).catch(() => {});
 for (const p of anak) p.kill();
 console.log(gagal ? `${gagal} gagal` : 'Semua lolos');
