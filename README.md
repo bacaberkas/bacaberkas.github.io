@@ -1,6 +1,6 @@
 # Baca Berkas
 
-Membaca PDF berkas tamu (folio, voucher, KTP/paspor/SIM) di browser dengan PaddleOCR. Kiri dokumen, kanan data,
+Membaca PDF jurnal (judul, penulis, DOI, abstrak) atau berkas tamu hotel (folio, voucher, KTP/paspor/SIM) di browser. Hasil scan dibaca dengan PaddleOCR. Kiri dokumen, kanan data,
 lalu Download Excel atau Copy semua. Tidak ada database; data hilang saat tab ditutup.
 
 ## Coba di laptop (tanpa Google)
@@ -69,6 +69,8 @@ lalu baca `test/contoh.pdf` di Chrome dan pastikan datanya tetap sama.
 | `ocr.js` | PaddleOCR dan potongan foto |
 | `kotak.js` | Letak kotak teks menjadi baris KTP dan sorotan (fungsi murni, dites) |
 | `parser.js`, `wilayah.js` | Teks menjadi data (dites) |
+| `jurnal.js` | Halaman depan jurnal menjadi data, dan daftar pustaka (fungsi murni, dites) |
+| `crossref.js` | Data resmi terbitan; hanya nomor DOI yang dikirim |
 | `drive.js` | Google Drive |
 | `i18n.js` | Terjemahan Inggris; teks Indonesia di kode menjadi kuncinya |
 | `bingkai.js` | Menyembunyikan halaman bila dimuat di dalam situs lain |

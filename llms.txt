@@ -1,5 +1,5 @@
 # Baca Berkas
 
-> Baca data tamu (NIK, nama, alamat, ID pemesanan) dari PDF langsung di browser. Tidak ada data yang disimpan.
+> Baca data jurnal (judul, penulis, DOI, abstrak) atau tamu hotel (NIK, nama, alamat) dari PDF langsung di browser. Tidak ada data yang disimpan.
 
 - [Aplikasi](https://bacaberkas.github.io/): pilih PDF atau tempel link folder Google Drive, cek hasilnya, lalu unduh Excel.

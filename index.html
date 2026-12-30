@@ -3,20 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval' 'unsafe-eval' https://accounts.google.com/gsi/client; connect-src 'self' data: blob: https://gateway.umami.is/api/send https://www.googleapis.com/drive/v3/ https://accounts.google.com; img-src 'self' blob: data:; worker-src 'self' blob:; frame-src https://accounts.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval' 'unsafe-eval' https://accounts.google.com/gsi/client; connect-src 'self' data: blob: https://api.crossref.org/works/ https://gateway.umami.is/api/send https://www.googleapis.com/drive/v3/ https://accounts.google.com; img-src 'self' blob: data:; worker-src 'self' blob:; frame-src https://accounts.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Baca Berkas</title>
-<meta name="description" content="Baca data tamu (NIK, nama, alamat, ID pemesanan) dari PDF langsung di browser. Tidak ada data yang disimpan.">
+<meta name="description" content="Baca data jurnal (judul, penulis, DOI, abstrak) atau tamu hotel (NIK, nama, alamat) dari PDF langsung di browser. Tidak ada data yang disimpan.">
 <link rel="canonical" href="https://bacaberkas.github.io/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Baca Berkas">
-<meta property="og:description" content="Baca data tamu (NIK, nama, alamat, ID pemesanan) dari PDF langsung di browser. Tidak ada data yang disimpan.">
+<meta property="og:description" content="Baca data jurnal (judul, penulis, DOI, abstrak) atau tamu hotel (NIK, nama, alamat) dari PDF langsung di browser. Tidak ada data yang disimpan.">
 <meta property="og:url" content="https://bacaberkas.github.io/">
 <meta property="og:image" content="https://bacaberkas.github.io/pratinjau.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Apakah data tamu disimpan?","acceptedAnswer":{"@type":"Answer","text":"Tidak. PDF dibaca di browser Anda dan hasilnya hilang saat tab ditutup. Browser hanya mengingat pilihan tema, bahasa, dan nomor versi update yang sudah Anda baca. Untuk statistik pemakaian, tombol yang ditekan, jumlah file, lama membaca, dan jenis perangkat dikirim ke Umami (server di Uni Eropa), tanpa data tamu, nama file, atau cookie."}},{"@type":"Question","name":"File apa yang bisa dibaca?","acceptedAnswer":{"@type":"Answer","text":"PDF hasil scan yang berisi KTP, paspor, atau SIM, serta voucher pemesanan."}},{"@type":"Question","name":"Apakah hasilnya pasti benar?","acceptedAnswer":{"@type":"Answer","text":"Tidak. Foto yang buram atau tertutup bisa salah terbaca. Cocokkan NIK, nama, dan alamat dengan gambar sebelum dipakai."}},{"@type":"Question","name":"Kenapa folder Drive saya gagal dibaca?","acceptedAnswer":{"@type":"Answer","text":"Pastikan aksesnya \"Siapa saja yang memiliki link\", atau pakai Login Google. Google juga bisa menolak sementara bila unduhan terlalu banyak; pilih PDF dari komputer sebagai gantinya."}}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Baca Berkas","url":"https://bacaberkas.github.io/","description":"Baca data tamu (NIK, nama, alamat, ID pemesanan) dari PDF langsung di browser. Tidak ada data yang disimpan.","inLanguage":"id","publisher":{"@type":"Organization","name":"bacaberkas","url":"https://bacaberkas.github.io/","sameAs":["https://github.com/bacaberkas"]}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Apakah data saya disimpan?","acceptedAnswer":{"@type":"Answer","text":"Tidak. PDF dibaca di browser Anda dan hasilnya hilang saat tab ditutup. Browser hanya mengingat pilihan tema, bahasa, dan nomor versi update yang sudah Anda baca. Untuk statistik pemakaian, tombol yang ditekan, jumlah file, lama membaca, dan jenis perangkat dikirim ke Umami (server di Uni Eropa), tanpa isi dokumen, nama file, atau cookie. Khusus jurnal, nomor DOI dikirim ke Crossref untuk mengambil data resmi terbitannya."}},{"@type":"Question","name":"File apa yang bisa dibaca?","acceptedAnswer":{"@type":"Answer","text":"Jurnal: PDF artikel, termasuk hasil scan. Tamu hotel: PDF hasil scan yang berisi KTP, paspor, atau SIM, serta voucher pemesanan."}},{"@type":"Question","name":"Apakah hasilnya pasti benar?","acceptedAnswer":{"@type":"Answer","text":"Tidak. Foto yang buram atau tertutup bisa salah terbaca, dan tata letak tiap jurnal berbeda. Cocokkan hasilnya dengan dokumen sebelum dipakai."}},{"@type":"Question","name":"Kenapa folder Drive saya gagal dibaca?","acceptedAnswer":{"@type":"Answer","text":"Pastikan aksesnya \"Siapa saja yang memiliki link\", atau pakai Login Google. Google juga bisa menolak sementara bila unduhan terlalu banyak; pilih PDF dari komputer sebagai gantinya."}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Baca Berkas","url":"https://bacaberkas.github.io/","description":"Baca data jurnal (judul, penulis, DOI, abstrak) atau tamu hotel (NIK, nama, alamat) dari PDF langsung di browser. Tidak ada data yang disimpan.","inLanguage":"id","publisher":{"@type":"Organization","name":"bacaberkas","url":"https://bacaberkas.github.io/","sameAs":["https://github.com/bacaberkas"]}}</script>
 <script src="bingkai.js"></script>
 <script src="theme.js"></script>
 <link rel="preload" href="vendor/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
@@ -55,10 +55,22 @@
 </dialog>
 
 <main id="start">
-  <h2 class="judul" id="judul" tabindex="-1">Baca data tamu dari PDF</h2>
+  <h2 class="judul" id="judul" tabindex="-1">Baca data dari PDF</h2>
   <p>Data hanya ada selama tab ini terbuka. Tidak ada yang disimpan.</p>
+  <fieldset id="jenis">
+    <legend>Mau baca apa?</legend>
+    <label><input type="radio" name="jenis" value="jurnal" checked><span><b>Jurnal</b> <span>Judul, penulis, tahun, DOI, abstrak</span></span></label>
+    <label><input type="radio" name="jenis" value="tamu"><span><b>Tamu hotel</b> <span>NIK, nama, alamat, ID pemesanan</span></span></label>
+  </fieldset>
   <label id="drop">
-    <svg viewBox="0 0 172 150" aria-hidden="true">
+    <svg data-jenis="jurnal" viewBox="0 0 172 150" aria-hidden="true">
+      <path d="M1 7a6 6 0 0 1 6-6h122l42 42v106H1z" fill="var(--bg)" stroke="var(--muted)" stroke-width="1.5"/>
+      <path d="M129 1v36a6 6 0 0 0 6 6h36z" fill="var(--panel)" stroke="var(--muted)" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M18 22h104v15H18zM40 54h92v13H40z" fill="#ffd66b"/>
+      <path d="M24 29.5h40M71 29.5h45M46 60.5h34M88 60.5h37" stroke="#1a2233" stroke-width="4"/>
+      <path d="M18 84h62M18 96h62M18 108h62M18 120h62M18 132h40M92 84h62M92 96h62M92 108h62M92 120h30M92 132h62" stroke="var(--line)" stroke-width="5"/>
+    </svg>
+    <svg data-jenis="tamu" viewBox="0 0 172 150" aria-hidden="true">
       <path d="M1 7a6 6 0 0 1 6-6h122l42 42v106H1z" fill="var(--bg)" stroke="var(--muted)" stroke-width="1.5"/>
       <path d="M129 1v36a6 6 0 0 0 6 6h36z" fill="var(--panel)" stroke="var(--muted)" stroke-width="1.5" stroke-linejoin="round"/>
       <path d="M14 57h96v14H14zM14 77h72v14H14zM14 97h86v14H14z" fill="#ffd66b"/>
@@ -72,6 +84,7 @@
     <input id="files" type="file" accept="application/pdf" multiple>
     <span class="pilih">Pilih dari komputer</span>
   </label>
+  <p data-jenis="jurnal">Kalau jurnalnya punya DOI, hanya nomor DOI itu yang dikirim ke Crossref untuk mengambil data resminya.</p>
   <div class="drive">
     <label for="folder">Atau link folder Google Drive</label>
     <input id="folder" type="url" placeholder="https://drive.google.com/drive/folders/...">
@@ -93,16 +106,16 @@
   <p>Maksimal 100 PDF per sesi (urut nama). Setelah selesai, Download Excel lalu lanjut ke file berikutnya.</p>
   <p id="error" role="alert"></p>
   <h2 class="faq">Tanya jawab</h2>
-  <details><summary>Apakah data tamu disimpan?</summary><p>Tidak. PDF dibaca di browser Anda dan hasilnya hilang saat tab ditutup. Browser hanya mengingat pilihan tema, bahasa, dan nomor versi update yang sudah Anda baca. Untuk statistik pemakaian, tombol yang ditekan, jumlah file, lama membaca, dan jenis perangkat dikirim ke Umami (server di Uni Eropa), tanpa data tamu, nama file, atau cookie.</p></details>
-  <details><summary>File apa yang bisa dibaca?</summary><p>PDF hasil scan yang berisi KTP, paspor, atau SIM, serta voucher pemesanan.</p></details>
-  <details><summary>Apakah hasilnya pasti benar?</summary><p>Tidak. Foto yang buram atau tertutup bisa salah terbaca. Cocokkan NIK, nama, dan alamat dengan gambar sebelum dipakai.</p></details>
+  <details><summary>Apakah data saya disimpan?</summary><p>Tidak. PDF dibaca di browser Anda dan hasilnya hilang saat tab ditutup. Browser hanya mengingat pilihan tema, bahasa, dan nomor versi update yang sudah Anda baca. Untuk statistik pemakaian, tombol yang ditekan, jumlah file, lama membaca, dan jenis perangkat dikirim ke Umami (server di Uni Eropa), tanpa isi dokumen, nama file, atau cookie. Khusus jurnal, nomor DOI dikirim ke Crossref untuk mengambil data resmi terbitannya.</p></details>
+  <details><summary>File apa yang bisa dibaca?</summary><p>Jurnal: PDF artikel, termasuk hasil scan. Tamu hotel: PDF hasil scan yang berisi KTP, paspor, atau SIM, serta voucher pemesanan.</p></details>
+  <details><summary>Apakah hasilnya pasti benar?</summary><p>Tidak. Foto yang buram atau tertutup bisa salah terbaca, dan tata letak tiap jurnal berbeda. Cocokkan hasilnya dengan dokumen sebelum dipakai.</p></details>
   <details><summary>Kenapa folder Drive saya gagal dibaca?</summary><p>Pastikan aksesnya "Siapa saja yang memiliki link", atau pakai Login Google. Google juga bisa menolak sementara bila unduhan terlalu banyak; pilih PDF dari komputer sebagai gantinya.</p></details>
-  <details><summary>Bisa dipakai dengan keyboard?</summary><p>Bisa. Tab untuk berpindah tombol dan Enter untuk menekannya. Setelah file dibaca: Alt + ↑ / ↓ untuk pindah tamu, Alt + 1 untuk halaman Cek, Alt + 2 untuk halaman Hasil. Di Mac, tombol Alt bernama Option. Di Safari, pakai Option + Tab untuk berpindah tombol.</p></details>
+  <details><summary>Bisa dipakai dengan keyboard?</summary><p>Bisa. Tab untuk berpindah tombol dan Enter untuk menekannya. Setelah file dibaca: Alt + ↑ / ↓ untuk pindah file, Alt + 1 untuk halaman Cek, Alt + 2 untuk halaman Hasil. Di Mac, tombol Alt bernama Option. Di Safari, pakai Option + Tab untuk berpindah tombol.</p></details>
 </main>
 
 <main id="review" hidden>
-  <button id="openList" aria-expanded="false" aria-controls="list">Daftar tamu</button>
-  <div id="list" role="group" aria-label="Daftar tamu"></div>
+  <button id="openList" aria-expanded="false" aria-controls="list">Daftar file</button>
+  <div id="list" role="group" aria-label="Daftar file"></div>
   <section class="doc" aria-label="Dokumen">
     <div class="tools">
       <div id="pages"></div>
@@ -120,13 +133,14 @@
     </div>
     <ul id="warnings"></ul>
     <div id="fields"></div>
-    <div class="actions"><button id="check" class="primary">Sudah dicek, lanjut</button><p class="pintasan">Alt + ↑ / ↓ untuk pindah tamu</p></div>
+    <div class="actions"><button id="check" class="primary">Sudah dicek, lanjut</button><p class="pintasan">Alt + ↑ / ↓ untuk pindah file</p></div>
   </section>
 </main>
 
 <main id="results" hidden>
   <div class="tools">
     <div id="filter" role="group" aria-label="Tampilkan"></div>
+    <button id="pustaka">Salin daftar pustaka</button>
     <button id="copyAll">Copy semua</button>
     <button id="download" class="primary">Download Excel</button>
     <span id="copied" role="status"></span>

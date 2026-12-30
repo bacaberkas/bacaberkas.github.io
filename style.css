@@ -58,6 +58,16 @@ button.primary { background:var(--accent); border-color:var(--accent); color:var
 #start { width:100%; max-width:672px; margin:0 auto; padding:40px 16px; display:grid; gap:16px; }
 #start > p { margin:0; color:var(--muted); }
 .judul { font-size:30px; line-height:1.15; letter-spacing:-.025em; margin:0 0 -6px; text-wrap:balance; }
+#jenis { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0; padding:0; border:0; }
+#jenis legend { padding:0 0 6px; }
+#jenis label { position:relative; cursor:pointer; }
+#jenis input { position:absolute; inset:0; opacity:0; cursor:pointer; }
+#jenis label > span { display:block; height:100%; padding:11px 14px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--muted); }
+#jenis b { display:block; color:var(--text); font-weight:600; }
+#jenis :checked + span { border-color:var(--text); box-shadow:inset 0 0 0 1px var(--text); }
+#jenis :focus-visible + span { outline:3px solid var(--accent); outline-offset:2px; }
+#jenis:disabled { opacity:.5; }
+#start:has([value="tamu"]:checked) [data-jenis="jurnal"], #start:has([value="jurnal"]:checked) [data-jenis="tamu"] { display:none; }
 #drop { position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:16px; padding:0 40px 0 28px; overflow:hidden; background:var(--panel); border:1px solid var(--line); border-radius:12px; cursor:pointer; }
 #drop:hover:not(:has(:disabled)) { border-color:var(--muted); }
 #drop svg { grid-column:2; grid-row:1 / 3; align-self:end; display:block; width:172px; height:auto; margin:24px 0 -10px; }
@@ -100,7 +110,7 @@ button.primary { background:var(--accent); border-color:var(--accent); color:var
 .tools { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
 .doc .tools { padding:8px 14px; background:var(--panel); border-bottom:1px solid var(--line); }
 .doc .tools button { border-color:transparent; }
-#pages { display:flex; flex-wrap:wrap; gap:2px; margin-right:auto; }
+#pages { display:flex; flex-wrap:wrap; gap:2px; margin-right:auto; max-height:88px; overflow:auto; }
 .canvas { flex:1; position:relative; overflow:auto; padding:16px 20px; }
 #sheet { position:relative; }
 #page { display:block; width:100%; border-radius:2px; box-shadow:0 1px 3px rgb(0 0 0 / .2); }
@@ -108,9 +118,13 @@ button.primary { background:var(--accent); border-color:var(--accent); color:var
 .data { display:flex; flex-direction:column; overflow:auto; padding:16px 18px 0; background:var(--panel); border-left:1px solid var(--line); }
 .tamu { display:flex; gap:6px; align-items:start; }
 .tamu button { display:grid; place-items:center; padding:6px; }
+#list button > span:first-child { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 #title { flex:1; margin:0; font-size:19px; line-height:1.3; letter-spacing:-.01em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 #warnings { padding:0; margin:10px 0 14px; list-style:none; display:flex; flex-wrap:wrap; gap:6px; }
 #warnings li { background:var(--warnbg); color:var(--warn); font-size:13px; font-weight:600; padding:3px 8px; border-radius:4px; }
+#warnings .resmi { background:var(--okbg); color:var(--ok); }
+.sendiri { margin:2px 0 14px; padding-top:10px; border-top:1px solid var(--line); }
+.sendiri summary { margin-bottom:10px; font-weight:600; cursor:pointer; }
 .field { display:grid; grid-template-columns:1fr auto; align-items:start; gap:4px 6px; margin-bottom:14px; }
 .field label { grid-column:1 / -1; font-size:13px; color:var(--muted); }
 .field textarea { resize:vertical; }
@@ -132,7 +146,9 @@ table { border-collapse:separate; border-spacing:0; width:100%; font-variant-num
 th, td { border-bottom:1px solid var(--line); padding:11px 12px; text-align:left; vertical-align:top; }
 tbody tr:last-child td { border-bottom:0; }
 th { position:sticky; top:0; background:var(--panel); font-size:13px; font-weight:500; color:var(--muted); white-space:nowrap; }
-td:nth-child(3) { letter-spacing:.04em; }
+[data-jenis="tamu"] td:nth-child(3) { letter-spacing:.04em; }
+[data-jenis="jurnal"] td:first-child { min-width:220px; font-weight:600; }
+[data-jenis="jurnal"] td:nth-child(6) { overflow-wrap:anywhere; min-width:130px; }
 td small { display:block; margin-top:4px; min-width:200px; font-size:12px; color:var(--muted); }
 tbody tr { cursor:pointer; }
 .buka { min-height:0; padding:0; border:0; background:none; text-align:left; font-weight:inherit; }
@@ -167,9 +183,9 @@ tbody tr:hover { background:var(--hover); }
   tbody { display:grid; gap:10px; }
   tbody tr { display:grid; grid-template-columns:auto 1fr; gap:4px 8px; padding:12px; background:var(--panel); border:1px solid var(--line); border-radius:12px; }
   td { padding:0; border:0; grid-column:1 / -1; overflow-wrap:anywhere; }
-  td:nth-child(1), td:nth-child(2) { grid-column:auto; font-weight:600; }
-  td:nth-child(8) { order:-1; }
-  td:nth-child(n+3):nth-child(-n+7)::before { content:attr(data-judul) ": "; color:var(--muted); letter-spacing:0; }
+  [data-jenis="tamu"] :is(td:nth-child(1), td:nth-child(2)) { grid-column:auto; font-weight:600; }
+  [data-jenis] td:last-child { order:-1; min-width:0; }
+  [data-jenis="tamu"] td:nth-child(n+3):nth-child(-n+7)::before, [data-jenis="jurnal"] td:not(:first-child, :last-child, :empty)::before { content:attr(data-judul) ": "; color:var(--muted); letter-spacing:0; }
 }
 @media (prefers-reduced-motion:reduce) { #mark { transition:none; } }
 

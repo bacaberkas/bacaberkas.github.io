@@ -1,8 +1,10 @@
-// Satu PDF -> satu baris data tamu: render tiap halaman, OCR, lalu uraikan. Semua di memori.
+// Satu PDF -> satu baris data (tamu atau jurnal). Semua di memori.
 import { pageType, ktpScore, buildRecord, findIdPage } from './parser.js';
 import { cardBox, toMark, boxWith } from './kotak.js';
 import { read, newCanvas, toGray, nikCrop, rereadLines, rereadSim } from './ocr.js';
 import { loadRegions } from './wilayah.js';
+import { gabungBaris, adaAbstrak, uraiJurnal, judulCocok } from './jurnal.js';
+import { dataResmi } from './crossref.js';
 
 loadRegions(); // diunduh lebih awal; bila gagal, dicoba lagi di tiap file
 
@@ -82,11 +84,16 @@ function findMarks(record, pages) {
   return marks;
 }
 
-// onPage(nomor, jumlah) dipanggil sebelum tiap halaman; lempar error di situ untuk berhenti.
-export async function readPdf(name, bytes, onPage) {
+async function openPdf(data) {
   const pdfjs = await import('./vendor/pdf.min.mjs');
   pdfjs.GlobalWorkerOptions.workerSrc = './vendor/pdf.worker.min.mjs';
-  const task = pdfjs.getDocument({ data: bytes, isEvalSupported: false });
+  return pdfjs.getDocument({ data, isEvalSupported: false });
+}
+const toUrl = async (canvas) => URL.createObjectURL(await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.9)));
+
+// onPage(nomor, jumlah) dipanggil sebelum tiap halaman; lempar error di situ untuk berhenti.
+export async function readPdf(name, bytes, onPage) {
+  const task = await openPdf(bytes);
   const pages = [];
   try {
     const pdf = await task.promise;
@@ -100,8 +107,7 @@ export async function readPdf(name, bytes, onPage) {
       if (type === 'sim') found.text = await rereadSim(canvas, found.boxes, found.text);
       const { text } = found;
       const extra = type === 'ktp' ? await readKtpExtras(found.canvas, found.boxes) : {};
-      const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.9));
-      pages.push({ type, text, ...extra, boxes: found.boxes, asal: found.asal, width: canvas.width, height: canvas.height, url: URL.createObjectURL(blob) });
+      pages.push({ type, text, ...extra, boxes: found.boxes, asal: found.asal, width: canvas.width, height: canvas.height, url: await toUrl(canvas) });
     }
     const record = buildRecord(name, pages, await loadRegions());
     return { ...record, marks: findMarks(record, pages), pages };
@@ -113,4 +119,73 @@ export async function readPdf(name, bytes, onPage) {
   }
 }
 
-export const release = (pages) => pages.forEach((p) => URL.revokeObjectURL(p.url));
+// Teks asli di dalam PDF, dengan letaknya di gambar halaman. Teks miring (cap di pinggir) dilewati.
+async function pageText(page, width) {
+  const viewport = page.getViewport({ scale: 1 });
+  const scale = width / viewport.width;
+  const { items } = await page.getTextContent();
+  return items.flatMap(({ str, transform: [a, b, c, d, e, f], width: w }) => {
+    const h = Math.hypot(c, d) * scale;
+    if (!str.trim() || !h || Math.abs(b) > Math.abs(a) * 0.1) return [];
+    const [x, y] = viewport.convertToViewportPoint(e, f).map((v) => v * scale);
+    return [{ text: str, x, y: y - h * 0.8, x2: x + w * scale, y2: y + h * 0.2 }];
+  });
+}
+// PDF hasil scan tidak punya teks; ada juga yang teksnya rusak (hurufnya bukan huruf).
+function textUsable(boxes) {
+  const s = boxes.map((b) => b.text).join('').replace(/\s/g, '');
+  const letters = s.match(/[a-z]/gi)?.length ?? 0;
+  return letters > 200 && letters > s.length * 0.6;
+}
+
+// Jurnal: cukup halaman depannya (paling banyak tiga, sampai abstraknya ketemu). Halaman lain dibuka saat diminta.
+export async function readJournal(name, bytes, onPage) {
+  const file = new Blob([bytes]);
+  const task = await openPdf(bytes);
+  const pages = [];
+  try {
+    const pdf = await task.promise;
+    const lines = [], front = Math.min(3, pdf.numPages);
+    for (let n = 1; n <= front && !lines.some(adaAbstrak); n++) {
+      onPage(n, front);
+      const page = await pdf.getPage(n), canvas = await render(page);
+      let boxes = await pageText(page, canvas.width);
+      if (!textUsable(boxes)) ({ boxes } = await read(canvas));
+      lines.push(gabungBaris(boxes.map((b) => ({ ...b, page: n - 1 }))));
+      pages.push({ width: canvas.width, height: canvas.height, url: await toUrl(canvas) });
+    }
+    const { data, kotak } = uraiJurnal(lines);
+    let resmi = '';
+    if (data.doi) {
+      const found = await dataResmi(data.doi);
+      const cocok = found && judulCocok(found.judulArtikel, lines.flat().map((b) => b.text).join(' '));
+      resmi = !found ? 'gagal' : cocok ? 'ya' : 'beda';
+      // Abstrak di PDF lebih lengkap; dari Crossref hanya bila di PDF tidak ketemu.
+      if (cocok) for (const [k, v] of Object.entries(found)) if (v && !(k === 'abstrak' && data.abstrak)) data[k] = v;
+    }
+    const marks = {};
+    for (const [key, all] of Object.entries(kotak)) {
+      const boxes = all.filter(Boolean), page = boxes[0]?.page;
+      if (boxes.length) marks[key] = { page, ...toMark(boxes, pages[page].width, pages[page].height) };
+    }
+    while (pages.length < pdf.numPages) pages.push({});
+    return { name, ...data, metode: '', temuan: '', catatan: '', resmi, marks, pages, file };
+  } catch (e) {
+    release(pages);
+    throw e;
+  } finally {
+    await task.destroy();
+  }
+}
+
+// Gambar satu halaman jurnal yang belum pernah dibuka.
+export async function openPage(file, n) {
+  const task = await openPdf(await file.arrayBuffer());
+  try {
+    return await toUrl(await render(await (await task.promise).getPage(n + 1)));
+  } finally {
+    await task.destroy();
+  }
+}
+
+export const release = (pages) => pages.forEach((p) => p.url && URL.revokeObjectURL(p.url));

@@ -5,9 +5,9 @@ const WEBSITE = 'b1f47031-a896-4048-bb8c-b85f4dea3a19';
 
 const BUTTONS = {
   open: 'baca_folder', drive: 'login_google', showResults: 'lihat_hasil', reset: 'mulai_baru', stop: 'stop', more: 'lanjut_file',
-  check: 'sudah_dicek', copyAll: 'copy_semua', download: 'download_excel', theme: 'ganti_tema', lang: 'ganti_bahasa', newsButton: 'riwayat_update',
+  check: 'sudah_dicek', copyAll: 'copy_semua', pustaka: 'salin_pustaka', download: 'download_excel', theme: 'ganti_tema', lang: 'ganti_bahasa', newsButton: 'riwayat_update',
 };
-const FIELDS = ['nik', 'nama', 'alamat', 'idPesan'];
+const FIELDS = ['nik', 'nama', 'alamat', 'idPesan', 'judulArtikel', 'penulis', 'tahun', 'jurnal', 'volume', 'doi', 'abstrak', 'metode', 'temuan', 'catatan'];
 
 export function buttonName(target) {
   const b = target.closest('button');

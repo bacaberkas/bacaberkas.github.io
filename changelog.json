@@ -1,4 +1,7 @@
 [
+  {"versi": 56, "tanggal": "30 Des 2026", "judul": "Bisa membaca jurnal",
+   "berhasil": ["Pilihan baru di halaman awal: Jurnal atau Tamu hotel. Untuk berkas tamu, pilih Tamu hotel dulu", "Banyak PDF jurnal menjadi satu tabel Excel: judul, penulis, tahun, nama jurnal, volume, DOI, dan abstrak, ditambah kolom metode, hasil, dan catatan untuk diisi sendiri", "Jurnal yang punya DOI diisi dari data resminya di Crossref; hanya nomor DOI yang dikirim", "Salin daftar pustaka gaya APA"],
+   "belum": ["Jurnal tanpa DOI atau hasil scan lebih sering salah terbaca karena tata letaknya berbeda-beda: cocokkan dengan dokumennya"]},
   {"versi": 54, "tanggal": "30 Des 2026", "judul": "Lebih mudah dengan keyboard",
    "berhasil": ["Pintasan baru: Alt + ↑ / ↓ untuk pindah tamu, Alt + 1 untuk Cek, Alt + 2 untuk Hasil (di Mac: Option)", "Posisi keyboard tidak lagi hilang saat pindah halaman", "Pembaca layar menyebut tamu yang sedang dibuka dan membedakan tiap tombol Copy"]},
   {"versi": 53, "tanggal": "29 Des 2026", "judul": "Tampilan lebih jelas",

@@ -73,24 +73,28 @@ test('pilih file, baca, cek, hasil, Excel; daftar wilayah gagal lalu pulih', { t
   const click = (sel) => run(`document.querySelector(${JSON.stringify(sel)}).click()`);
   const text = (sel) => run(`document.querySelector(${JSON.stringify(sel)}).textContent`);
   const visible = (sel) => run(`document.querySelector(${JSON.stringify(sel)}).checkVisibility()`);
-  const choose = async () => {
+  const choose = async (names = ['contoh.pdf']) => {
     const { root } = await send('DOM.getDocument');
     const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: '#files' });
-    await send('DOM.setFileInputFiles', { nodeId, files: [here('contoh.pdf')] });
+    await send('DOM.setFileInputFiles', { nodeId, files: names.map(here) });
     await until('selesai membaca', () => visible('#summary'), 180000);
-    assert.match(await text('#summaryText'), /1 berhasil dibaca/);
+    assert.match(await text('#summaryText'), new RegExp(`${names.length} berhasil dibaca`));
   };
 
   await Promise.all(['Page', 'Runtime', 'DOM'].map((d) => send(`${d}.enable`)));
   await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dir });
   // Unduhan daftar wilayah dibuat gagal dari halaman; pemblokiran lewat domain Network membuat Chrome macet.
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.putus = true; const asli = fetch;
-    window.fetch = (url, ...rest) => (window.putus && String(url).includes('wilayah.json') ? Promise.reject(new TypeError('putus')) : asli(url, ...rest));` });
+    window.crossref = [];
+    window.fetch = (url, ...rest) => String(url).includes('crossref.org') ? (window.crossref.push(String(url)), Promise.resolve(Response.json({ message: { title: ['Pengaruh Kualitas Layanan terhadap Loyalitas Tamu Hotel'],
+      author: [{ given: 'Rahma', family: 'Contoh' }, { given: 'Bagas', family: 'Fiktif' }], issued: { 'date-parts': [[2023]] }, 'container-title': ['Jurnal Contoh Pariwisata Resmi'], volume: '8', issue: '2', page: '101-115' } }))) : (window.putus && String(url).includes('wilayah.json') ? Promise.reject(new TypeError('putus')) : asli(url, ...rest));` });
   await send('Page.navigate', { url: `http://127.0.0.1:${PORT}/` });
   await until('halaman awal', () => run("document.readyState === 'complete' && Boolean(document.querySelector('#files')?.onchange)"));
 
   // Keamanan: tidak ada skrip dari luar sebelum login.
   assert.deepEqual(await run('[...document.scripts].map((s) => s.src).filter((s) => s && !s.startsWith(location.origin))'), []);
+
+  await click('[name=jenis][value=tamu]');
 
   // 1. Daftar wilayah gagal: tetap terbaca, dengan peringatan.
   await choose();
@@ -120,8 +124,8 @@ test('pilih file, baca, cek, hasil, Excel; daftar wilayah gagal lalu pulih', { t
 
   // 5. Excel memuat hasil koreksi.
   await click('#download');
-  const file = await until('unduhan Excel', () => readdirSync(dir).find((f) => f.endsWith('.xlsx')), 10000);
-  const [head, row] = cells(readFileSync(join(dir, file)));
+  const excel = async (awal) => cells(readFileSync(join(dir, await until('unduhan Excel', () => readdirSync(dir).find((f) => f.startsWith(awal) && f.endsWith('.xlsx')), 10000))));
+  const [head, row] = await excel('data-tamu');
   assert.deepEqual(head, ['No Bill', 'Nama Tamu', 'NIK / No Paspor', 'Nama', 'ID Pemesanan', 'OTA', 'Alamat', 'Status']);
   assert.deepEqual([row[2], row[3], row[4], row[6]], ['9901015708900001', 'SITI & CONTOH', '1000000001', fields.alamat]);
   assert.match(row[7], /^Sudah dicek/);
@@ -146,5 +150,34 @@ test('pilih file, baca, cek, hasil, Excel; daftar wilayah gagal lalu pulih', { t
   await until('Copy semua', () => run('Boolean(window.disalin)'), 10000);
   const disalin = (await run('window.disalin')).split('\n')[1].split('\t');
   assert.deepEqual([disalin[2], disalin[3]], ["'9901015708900001", `'"=1+1"`]);
+  assert.deepEqual(await run('window.crossref'), []);
+
+  // 7. Jurnal: data resmi DOI, jurnal tanpa DOI, halaman belakang, dan Excel.
+  await click('#reset');
+  await click('[name=jenis][value=jurnal]');
+  await choose(['contoh-jurnal-1.pdf', 'contoh-jurnal-2.pdf']);
+  assert.deepEqual(await run('window.crossref'), ['https://api.crossref.org/works/10.5555%2Fcontoh.2023.0801']);
+  const isian = () => run("Object.fromEntries([...document.querySelectorAll('.field')].map((f) => [f.dataset.key, f.querySelector('input, textarea').value]))");
+  const kosong = { metode: '', temuan: '', catatan: '' };
+  assert.deepEqual(await isian(), { judulArtikel: 'Pengaruh Kualitas Layanan terhadap Loyalitas Tamu Hotel', penulis: 'Rahma Contoh; Bagas Fiktif', tahun: '2023', jurnal: 'Jurnal Contoh Pariwisata Resmi', volume: '8(2), 101–115',
+    doi: '10.5555/contoh.2023.0801', abstrak: 'Penelitian ini menguji pengaruh kualitas layanan terhadap loyalitas tamu hotel dengan 120 responden.', ...kosong });
+  assert.ok(await visible('#mark'));
+  assert.match(await text('#warnings'), /data resmi DOI/);
+  await click('#pages button:nth-child(2)');
+  await until('halaman 2', () => run("document.getElementById('page').src.startsWith('blob:') && document.getElementById('page').naturalWidth > 0"), 15000);
+  assert.ok(!await visible('#mark'));
+  await run("{ const n = document.getElementById('metode'); n.value = 'Kuesioner'; n.oninput(); }");
+  await click('#check');
+  assert.deepEqual(await isian(), { judulArtikel: 'Persepsi Mahasiswa terhadap Pembelajaran Daring', penulis: 'Sinta Umpama; Lia Misal', tahun: '2021', jurnal: 'Jurnal Contoh Pendidikan', volume: '3(4)', doi: '',
+    abstrak: 'Studi ini menggambarkan persepsi mahasiswa terhadap pembelajaran daring.', ...kosong });
+  assert.match(await text('#warnings'), /Tanpa DOI/);
+  await click('#check');
+  await run('window.disalin = null');
+  await click('#pustaka');
+  await until('daftar pustaka', () => run('Boolean(window.disalin)'), 10000);
+  assert.match(await run('window.disalin'), /^Contoh, R\., & Fiktif, B\. \(2023\)\..+\nUmpama, S\., & Misal, L\. \(2021\)\./);
+  await click('#download');
+  const tabel = await excel('jurnal');
+  assert.deepEqual([tabel.length, tabel[0].length, tabel[1][7]], [3, 11, 'Kuesioner']);
   assert.deepEqual(errors, []);
 });
