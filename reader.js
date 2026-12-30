@@ -138,7 +138,7 @@ function textUsable(boxes) {
   return letters > 200 && letters > s.length * 0.6;
 }
 
-// Jurnal: cukup halaman depannya (paling banyak tiga, sampai abstraknya ketemu). Halaman lain dibuka saat diminta.
+// Jurnal: cukup paling banyak tiga halaman depannya. Halaman lain dibuka saat diminta.
 export async function readJournal(name, bytes, onPage) {
   const file = new Blob([bytes]);
   const task = await openPdf(bytes);
@@ -146,13 +146,20 @@ export async function readJournal(name, bytes, onPage) {
   try {
     const pdf = await task.promise;
     const lines = [], front = Math.min(3, pdf.numPages);
-    for (let n = 1; n <= front && !lines.some(adaAbstrak); n++) {
+    let asText = true;
+    for (let n = 1; n <= front && (asText || !lines.some(adaAbstrak)); n++) {
       onPage(n, front);
-      const page = await pdf.getPage(n), canvas = await render(page);
-      let boxes = await pageText(page, canvas.width);
-      if (!textUsable(boxes)) ({ boxes } = await read(canvas));
+      const page = await pdf.getPage(n), { width: w, height: h } = page.getViewport({ scale: 1 });
+      const width = w * PAGE_SIZE / Math.max(w, h), height = h * PAGE_SIZE / Math.max(w, h);
+      let boxes = await pageText(page, width), canvas;
+      asText = textUsable(boxes);
+      // Setelah abstraknya ketemu, halaman berikutnya hanya dilihat teksnya: DOI dan nama jurnal sering ada di kepalanya.
+      if (!lines.some(adaAbstrak)) {
+        canvas = await render(page);
+        if (!asText) ({ boxes } = await read(canvas));
+      }
       lines.push(gabungBaris(boxes.map((b) => ({ ...b, page: n - 1 }))));
-      pages.push({ width: canvas.width, height: canvas.height, url: await toUrl(canvas) });
+      pages.push({ width, height, url: canvas && await toUrl(canvas) });
     }
     const { data, kotak } = uraiJurnal(lines);
     let resmi = '';

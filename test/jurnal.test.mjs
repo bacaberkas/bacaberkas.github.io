@@ -29,7 +29,7 @@ test('abstrak bersebelahan dengan info artikel; hanya kolomnya yang diambil', ()
   assert.equal(data.abstrak, 'This study describes three hotels. Staff saved time.');
   assert.equal(data.penulis, 'Alex Sample; Jordan Placeholder');
   assert.equal(data.judulArtikel, 'Digital Records in Small Hotels');
-  assert.equal(data.jurnal, 'Example Journal of Hospitality 14');
+  assert.equal(data.jurnal, 'Example Journal of Hospitality');
   assert.equal(data.doi, '');
 });
 
@@ -42,6 +42,31 @@ test('nama jurnal sebaris dengan alamat situs', () => {
   const nama = (teks) => uraiJurnal([[b(teks, 50, 10), ...isi]], 2026).data.jurnal;
   assert.equal(nama('Jurnal Contoh Vol. 8 No. 2, 2023 https://doi.org/10.5555/a'), 'Jurnal Contoh');
   assert.equal(nama('https://jurnal.contoh.test/index.php/jurnal'), '');
+});
+
+// Pola dari jurnal sungguhan, ditulis ulang dengan isi fiktif.
+test('urutan teks acak, judul seukuran isi, nama diselingi kampus dan email', () => {
+  const { data } = uraiJurnal([[
+    b('Peran Contoh dalam Hal Fiktif..... 13431', 400, 1500, 12), b('Jurnal Contoh Ekonomi', 50, 10, 10), b('Vol. 9. No. 2 (2026)', 500, 10, 10),
+    b('PERAN CONTOH DALAM HAL FIKTIF', 90, 50, 12), b('DAN HAL LAIN YANG DIBUAT', 100, 64, 12), b('Rahma Contoh1', 200, 100, 12), b('Universitas Contoh, Mataram, Indonesia', 150, 114, 12), b('rahma@contoh.test', 180, 128, 12),
+    b('Bagas Fiktif2', 200, 150, 12), b('Universitas Contoh, Mataram, Indonesia', 150, 164, 12), b('bagas@contoh.test', 180, 178, 12),
+    b('A B S T R A C T', 60, 200, 12), b('Abstrak', 60, 216, 12), b('Latar Belakang: isi pertama tahun 1999.', 60, 232, 12, 300), b('Hasil:', 60, 246, 12, 40), b('baik.', 160, 246, 12, 40), b('Keywords: contoh', 60, 262, 12),
+    ...Array.from({ length: 14 }, (_, i) => b('Isi artikel yang menyebut tahun 2004 dan abstrak lain', 50, 300 + i * 16, 12)),
+  ]], 2026);
+  assert.deepEqual(data, { judulArtikel: 'PERAN CONTOH DALAM HAL FIKTIF DAN HAL LAIN YANG DIBUAT', penulis: 'Rahma Contoh; Bagas Fiktif', tahun: '2026', jurnal: 'Jurnal Contoh Ekonomi', volume: '9(2)', doi: '', abstrak: 'Latar Belakang: isi pertama tahun 1999. Hasil: baik.' });
+});
+
+test('tanpa judul Abstrak: paragraf di atas Keywords; DOI di halaman kedua', () => {
+  const { data } = uraiJurnal([[
+    b('Judul Artikel Contoh Yang Fiktif', 50, 40, 18), b('Alex Sample', 50, 66, 12), b('Example University', 50, 82, 12),
+    b('First line of the study', 60, 130, 10, 400), b('second line of it', 60, 144, 10, 400), b('third line ends.', 60, 158, 10, 200), b('Keywords: sample', 60, 178), ...isi,
+  ], [b('https://doi.org/10.5555/contoh.77', 50, 300), ...isi]]);
+  assert.equal(data.abstrak, 'First line of the study second line of it third line ends.');
+  assert.equal(data.doi, '10.5555/contoh.77');
+});
+
+test('huruf tebal yang ditulis berulang hanya dibaca sekali', () => {
+  assert.deepEqual(gabungBaris([b('RINGKASAN', 0, 0), b('RINGKASAN', 1, 0), b('RINGKASAN', 0, 1), b('Isi', 0, 20)]).map((l) => l.text), ['RINGKASAN', 'Isi']);
 });
 
 test('baris raksasa di PDF rusak tidak membuat macet', () => {
@@ -61,7 +86,7 @@ test('halaman sampul dilewati, dan halaman kosong tidak membuat gagal', () => {
 
 test('baris digabung per kolom dan potongan kata disambung', () => {
   assert.deepEqual(gabungBaris([b('Kolom', 0, 0), b('kiri', 28, 0), b('Kolom kanan', 200, 0)]).map((l) => l.text), ['Kolom kiri', 'Kolom kanan']);
-  assert.equal(sambung(['pada anak-', 'anak dan orang tu-', 'a', 'di Asia-', 'Pasifik']), 'pada anak-anak dan orang tua di Asia- Pasifik');
+  assert.equal(sambung(['pada anak-', 'anak dan orang tu-', 'a', 'di Asia-', 'Pasifik']), 'pada anak-anak dan orang tua di Asia-Pasifik');
 });
 
 test('data resmi hanya untuk artikel yang sama', () => {

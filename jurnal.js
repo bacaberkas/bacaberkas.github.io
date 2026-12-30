@@ -2,20 +2,26 @@
 export const KOLOM = [['judulArtikel', 'Judul'], ['penulis', 'Penulis'], ['tahun', 'Tahun'], ['jurnal', 'Nama jurnal'], ['volume', 'Volume(nomor), halaman'], ['doi', 'DOI'], ['abstrak', 'Abstrak']];
 export const SENDIRI = [['metode', 'Metode'], ['temuan', 'Hasil penelitian'], ['catatan', 'Catatan']];
 
-const ABSTRAK = /^\W*(a\s?b\s?s\s?t\s?r\s?a\s?(k|c\s?t)|intisari|ringkasan|summary)\b[\s:.—–-]*/i;
-const AKHIR_ABSTRAK = /^\W*(kata[\s-]*kunci|key\s?-?words?|index terms|(\d+|I)?[\s.]*(pendahuluan|introduction|latar belakang)\b|article (info|history)|how to cite|copyright|©)/i;
+const ABSTRAK = /^\W*(a\s?b\s?s\s?t\s?r\s?a\s?(k|c\s?t)|intisari|ringkasan|summary|resumo|resumen)\b[\s:.—–-]*/i;
+const KUNCI = /^\W*(kata[\s-]*kunci|key\s?-?words?|index terms|palavras|palabras)/i;
+const AKHIR_ABSTRAK = /^\W*((\d+|I)?[\s.]*(pendahuluan|introduction|latar belakang)\W*$|article (info|history)|how to cite|copyright|©)/i;
+// Harus ada huruf besarnya: "abstrak" di tengah kalimat bukan judul bagian.
+const kepalaAbstrak = (s) => /[A-Z]/.test(s.match(ABSTRAK)?.[0] ?? '');
 const NAMA_JURNAL = /\b(jurnal|journal|proceedings?|prosiding|bul+etin|majalah|transactions|procedia)\b/i;
-const LEMBAGA = /universit|fakultas|jurusan|program studi|prodi\b|departe?men|institut|sekolah|politeknik|akademi|faculty|school|college|hospital|rumah sakit|laborator|e-?mail|@|https?:|\bjl\b|\bjalan\b|korespond|correspond/i;
+const LEMBAGA = /universit|fakultas|jurusan|program studi|prodi\b|departe?men|institut|sekolah|\bsm[pka] |\bcv\b|\bpt\b|politeknik|\bdosen\b|\bbagian\b|mahasiswa|\brsud\b|info artikel|article info|akademi|faculty|school|college|hospital|rumah sakit|laborator|e-?mail|@|https?:|\bjl\b|\bjalan\b|korespond|correspond/i;
 const tinggi = (b) => b.y2 - b.y;
 const rapikan = (s) => s.normalize('NFKC').replace(/\s+/g, ' ').trim();
 
 // Potongan teks yang sebaris dan berdekatan digabung; jarak lebar berarti kolom lain.
 export function gabungBaris(items) {
-  const baris = [];
+  const baris = [], baru = [];
   for (const b of items) {
     if (!b.text.trim()) continue;
     const last = baris.at(-1);
     const h = last && Math.max(tinggi(last), tinggi(b));
+    // Huruf tebal di sebagian PDF dibuat dengan menulis teks yang sama beberapa kali di tempat yang sama.
+    if (baru.some((o) => o.page === b.page && o.text.includes(b.text) && Math.abs(o.y - b.y) < h * 0.2 && b.x > o.x - h * 0.3 && b.x2 < o.x2 + h * 0.3)) continue;
+    baru.push(b); if (baru.length > 20) baru.shift();
     const sela = last && b.x - last.x2;
     if (last && last.page === b.page && Math.abs(b.y + b.y2 - last.y - last.y2) < h && sela < h * 1.2 && sela > -h * 0.5) {
       // Huruf kecil di atas nama (tanda lembaga) dibuang; angkanya dibuang di pecahNama.
@@ -32,26 +38,45 @@ export function gabungBaris(items) {
 // Kata yang terpotong di ujung baris disambung lagi; kata ulang (anak-anak) tetap memakai tanda hubung.
 export const sambung = (teks) => teks.reduce((a, b) => {
   const potong = a.match(/([a-z]+)-$/);
+  if (/[A-Za-z\d]-$/.test(a) && /^[A-Z\d]/.test(b)) return a + b;
   if (!potong || !/^[a-z]/.test(b)) return a ? `${a} ${b}` : b;
   return b.startsWith(potong[1]) ? a + b : a.slice(0, -1) + b;
 }, '');
 
-export const adaAbstrak = (baris) => baris.some((b) => ABSTRAK.test(b.text));
+export const adaAbstrak = (baris) => baris.some((b) => kepalaAbstrak(b.text) || KUNCI.test(b.text));
+
+// Isi PDF sering tidak berurutan (nomor halaman di kaki bisa muncul lebih dulu): urutkan dari atas, lalu kiri.
+function urutkan(baris) {
+  const hasil = [];
+  for (const b of [...baris].sort((p, q) => p.y - q.y)) {
+    const awal = hasil.at(-1)?.[0];
+    if (awal && b.y - awal.y < tinggi(awal) * 0.4) hasil.at(-1).push(b); else hasil.push([b]);
+  }
+  return hasil.flatMap((l) => l.sort((p, q) => p.x - q.x));
+}
 
 function cariJudul(baris) {
   const urut = baris.map(tinggi).sort((a, b) => a - b);
   const biasa = urut[Math.floor(urut.length / 2)];
-  const akhir = baris.findIndex((b) => ABSTRAK.test(b.text));
+  const akhir = baris.findIndex((b) => kepalaAbstrak(b.text));
   const blok = [];
   for (const b of akhir < 0 ? baris : baris.slice(0, akhir)) {
     const last = blok.at(-1)?.at(-1);
-    const sama = last && Math.abs(tinggi(b) - tinggi(last)) < tinggi(last) * 0.15 && b.y > last.y && b.y - last.y2 < tinggi(last);
+    const sebaris = last && Math.abs(b.y - last.y) < tinggi(last) * 0.4 && b.x - last.x2 < tinggi(last) * 4; // kata yang direnggangkan
+    const sama = last && Math.abs(tinggi(b) - tinggi(last)) < tinggi(last) * 0.15 && (sebaris || (b.y > last.y && b.y - last.y2 < tinggi(last)))
+      && !(/\p{L}\d/u.test(b.text) && sepertiNama(b.text));
     if (sama) blok.at(-1).push(b); else blok.push([b]);
   }
   const ukuran = (l) => l.reduce((n, b) => n + tinggi(b), 0) / l.length;
-  const kata = (l) => l.map((b) => b.text).join(' ').split(' ').length;
-  return blok.filter((l) => ukuran(l) > biasa * 1.1 && kata(l) >= 3 && !/^(vol|no|e-?issn|p-?issn|issn|http|www|article info)/i.test(l[0].text)
-    && !(NAMA_JURNAL.test(l[0].text) && kata(l) < 9)).sort((a, b) => ukuran(b) - ukuran(a))[0] ?? [];
+  const kata = (l) => l.map((b) => b.text).join(' ').split(' ').filter((k) => /[\p{L}\d]{2}/u.test(k)).length;
+  const calon = blok.filter((l) => kata(l) >= 3 && !l.some((b) => /@|https?:|\bissn\b/i.test(b.text)) && !(kata(l) < 8 && /\b(19|20)\d\d\W*$/.test(l[0].text)) && !/^\W*(vol(ume)?|no|hal|e-?issn|p-?issn|issn|http|www|doi|article info|received|diterima)\b/i.test(l[0].text)
+    && !/\bvol(ume)?\b/i.test(l[0].text) && !(NAMA_JURNAL.test(l[0].text) && kata(l) < 9));
+  const semuaBesar = calon.filter((l) => ukuran(l) > biasa * 1.1), panjang = semuaBesar.filter((l) => kata(l) >= 4);
+  const besar = panjang.length ? panjang : semuaBesar;
+  // Ukuran yang hampir sama: yang paling atas. Judul seukuran isi: blok pertama sebelum abstrak.
+  if (!besar.length) return akhir < 0 ? [] : calon.find((l) => kata(l) >= 4) ?? [];
+  const terbesar = Math.max(...besar.map(ukuran));
+  return besar.find((l) => ukuran(l) >= terbesar * 0.88);
 }
 
 const GELAR = /^(dr|prof|ir|drs|dra|s|m|ph|st|mt|mm|se|msi|mkom|skom)\.?$|^(S|M|Ph|Dr|A)\.\s?[A-Z][A-Za-z.]*$/;
@@ -65,31 +90,52 @@ const sepertiNama = (teks) => teks.length > 3 && !/[?!:]/.test(teks) && teks.rep
 function cariPenulis(baris, judul) {
   if (!judul.length) return [];
   const mulai = baris.indexOf(judul.at(-1)) + 1, hasil = [];
-  for (const b of baris.slice(mulai, mulai + 12)) {
-    if (ABSTRAK.test(b.text) || LEMBAGA.test(b.text)) break;
-    if (sepertiNama(b.text) && !/\b(19|20)\d\d\b/.test(b.text) && !NAMA_JURNAL.test(b.text)) hasil.push(b);
-    else if (hasil.length) break;
+  let sebelum = '', lembaga = false;
+  for (const b of baris.slice(mulai, mulai + 30)) {
+    if (kepalaAbstrak(b.text) || KUNCI.test(b.text)) break;
+    if (LEMBAGA.test(b.text)) lembaga = true;
+    else if (sepertiNama(b.text) && !/\b(19|20)\d\d\b/.test(b.text) && !NAMA_JURNAL.test(b.text)) {
+      // Setelah nama kampus, hanya nama yang bertanda angka atau didahului email; selain itu kota atau negara.
+      if (!lembaga || (/@/.test(sebelum) && b.text.split(' ').length < 7)) hasil.push(b);
+    } else if (hasil.length && !lembaga) break;
+    sebelum = b.text;
   }
   return hasil;
 }
 
 function cariAbstrak(baris) {
-  const i = baris.findIndex((b) => ABSTRAK.test(b.text));
-  if (i < 0) return { teks: '', kotak: [] };
-  const kepala = baris[i], sisa = kepala.text.replace(ABSTRAK, '');
+  const kepala2 = baris.filter((b) => kepalaAbstrak(b.text));
+  let kepala = kepala2.find((b) => /^\W*(abstrak|intisari)/i.test(b.text)) ?? kepala2[0];
+  if (!kepala) return tanpaJudul(baris);
+  const sisa = kepala.text.replace(ABSTRAK, '');
   const kotak = sisa ? [kepala] : [], teks = sisa ? [sisa] : [];
-  let kolom = kepala, atas = kepala;
   // Judul "Abstrak" di tengah dengan isi pendek di kiri: tidak ada baris tepat di bawahnya, jadi pakai baris terdekat.
-  const dekat = sisa ? [] : baris.filter((b) => b.page === kepala.page && b.y > kepala.y2 - tinggi(kepala) * 0.3 && b.y - kepala.y2 < tinggi(kepala) * 2.5);
-  if (dekat.length && !dekat.some((b) => b.x <= kepala.x2 && b.x2 >= kepala.x)) kolom = { x: Math.min(kepala.x, dekat[0].x), x2: kepala.x2 };
+  const lebar = (k) => {
+    const dekat = baris.filter((b) => b.page === k.page && b.y > k.y2 - tinggi(k) * 0.3 && b.y - k.y2 < tinggi(k) * 2.5);
+    return dekat.length && !dekat.some((b) => b.x <= k.x2 && b.x2 >= k.x) ? { x: Math.min(k.x, dekat[0].x), x2: k.x2 } : k;
+  };
+  let kolom = sisa ? kepala : lebar(kepala), atas = kepala;
   for (const b of baris) {
-    if (b.y <= atas.y || b.page !== kepala.page || b.x > kolom.x2 || b.x2 < kolom.x) continue;
-    if (AKHIR_ABSTRAK.test(b.text) || ABSTRAK.test(b.text) || (teks.length && b.y - atas.y2 > tinggi(b) * 2.5)) break;
-    // Judul "Abstrak" sering di tengah; baris isi pertama menentukan lebar kolomnya.
+    if (b === kepala || b.y < atas.y - tinggi(b) * 0.3 || b.page !== kepala.page || b.x > kolom.x2 || b.x2 < kolom.x) continue;
+    if (kepalaAbstrak(b.text) && !teks.length) { kepala = atas = b; kolom = lebar(b); continue; } // "ABSTRACT" lalu "Abstrak"
+    if (AKHIR_ABSTRAK.test(b.text) || KUNCI.test(b.text) || kepalaAbstrak(b.text) || (teks.length && b.y - atas.y2 > tinggi(b) * 2.5)) break;
+    // Baris isi pertama menentukan lebar kolomnya.
     if (!teks.length || (teks.length === 1 && sisa)) kolom = { x: Math.min(kolom.x, b.x), x2: Math.max(kolom.x2, b.x2) };
     kotak.push(b); teks.push(b.text); atas = b;
   }
   return { teks: sambung(teks), kotak };
+}
+
+// Abstrak tanpa judul: paragraf tepat di atas "Keywords".
+function tanpaJudul(baris) {
+  const i = baris.findIndex((b) => KUNCI.test(b.text)), kotak = [];
+  for (let n = i - 1, bawah = baris[i]; n >= 0; n--) {
+    const b = baris[n];
+    if (b.x > bawah.x2 || b.x2 < bawah.x) continue;
+    if (bawah.y - b.y2 > tinggi(b) * (kotak.length ? 0.8 : 2.5) || Math.abs(tinggi(b) - tinggi(bawah)) > tinggi(b) * 0.15) break;
+    kotak.unshift(b); bawah = b;
+  }
+  return kotak.length < 3 ? { teks: '', kotak: [] } : { teks: sambung(kotak.map((b) => b.text)), kotak };
 }
 
 const cocok = (baris, pola) => { for (const b of baris) { const m = b.text.match(pola); if (m) return [b, m]; } return []; };
@@ -97,29 +143,40 @@ const cocok = (baris, pola) => { for (const b of baris) { const m = b.text.match
 // halaman: daftar baris per halaman (paling banyak tiga halaman depan).
 export function uraiJurnal(halaman, tahunIni = new Date().getFullYear()) {
   // Baris asli tidak pernah sepanjang ini; tanpa batas, PDF yang sengaja dirusak bisa membuat tab macet.
-  halaman = halaman.map((h) => h.map((b) => ({ ...b, text: b.text.slice(0, 500) })));
+  halaman = halaman.map((h) => h.map((b) => ({ ...b, text: b.text.slice(0, 500) }))).map(urutkan);
   const depan = halaman.find(adaAbstrak) ?? halaman[0] ?? [];
   let judul = cariJudul(depan), asal = depan;
   if (!judul.length && halaman[0]) { asal = halaman[0]; judul = cariJudul(asal); }
   const penulis = cariPenulis(asal, judul), abstrak = cariAbstrak(depan);
   // Data terbitan ada di kepala atau kaki halaman, bukan di dalam judul atau abstrak.
   const pinggir = [depan, ...halaman.filter((h) => h !== depan)].flat().filter((b) => !judul.includes(b) && !abstrak.kotak.includes(b));
-  const semua = [depan, ...halaman.filter((h) => h !== depan)].flat();
-  const [bDoi, mDoi] = cocok(semua.filter((b) => /doi/i.test(b.text)).concat(depan), /\b10\.\d{4,9}\/[^\s"<>,;]+/);
-  const [bJurnal, mJurnal] = cocok(pinggir.map((b) => ({ ...b, text: b.text.replace(/\S*(https?:|www\.|@)\S*/g, ' ').trim() })).filter((b) => NAMA_JURNAL.test(b.text) && !/^\W*(copyright|©|how to cite|published|diterbitkan)/i.test(b.text)),
-    /^\W*(.{4,90}?)\W*(?=$|\bvol|\bno(mor)?\b[.\s]*\d|\b[ep]?-?issn|\(?\b(19|20)\d\d\b)/i);
-  const [bVol, mVol] = cocok(pinggir, /\bvol(?:ume)?\b[.:\s]*(\d+|[IVXL]+\b)/i);
-  const nomor = bVol?.text.match(/\b(?:no|nomor|number|issue|edisi)\b[.:\s]*(\d+)/i) ?? bVol?.text.match(/\bvol\D*\d+\s*\((\d+)\)/i);
+  // Kepala dan kaki halaman: di atas judul, atau di tepi atas dan bawah.
+  const bawah = halaman.map((h) => Math.max(0, ...h.map((b) => b.y2)));
+  const nomorHalaman = (b) => halaman.findIndex((h) => h.includes(b));
+  const tepi = pinggir.filter((b) => (asal.includes(b) && judul[0] && b.y < judul[0].y) || b.y < bawah[nomorHalaman(b)] * 0.09 || b.y2 > bawah[nomorHalaman(b)] * 0.93);
+  const [bDoi, mDoi] = cocok([...depan.filter((b) => /doi/i.test(b.text)), ...depan, ...tepi, ...halaman.flat().filter((b) => /doi\.org/i.test(b.text))], /\b10\.\d{4,9}\/[^\s"<>,;]+/);
+  // Kepala halaman dulu: di kaki halaman bisa ada catatan kaki yang menyebut jurnal lain.
+  const dariAtas = [...tepi].sort((a, b) => a.y - b.y);
+  let [bJurnal, mJurnal] = cocok(dariAtas.map((b) => ({ ...b, text: b.text.replace(/\S*(https?:|www\.|@)\S*/g, ' ').trim() })).filter((b) => NAMA_JURNAL.test(b.text) && !/^\W*(copyright|©|how to cite|published|diterbitkan)/i.test(b.text)),
+    /^[\W\d]*(.{4,90}?)\W*(?=$|\bvol|\bno(mor)?\b[.\s]*\d|\b[ep]?-?issn|\(e-|\(?\b(19|20)\d\d\b)/i);
+  // Nama tanpa kata "jurnal": yang tertulis tepat sebelum volumenya.
+  if (!bJurnal) [bJurnal, mJurnal] = cocok(tepi, /^\W*([A-Z][^\d|]{6,80}?)[\s,.|]*\b(?:vol(?:ume)?|v)\b[.\s]*\d/i);
+  if (!bJurnal) [bJurnal, mJurnal] = cocok(tepi, /^\W*([A-Z][^\d|]{6,80}?)[\s,.]*\(?(?:19|20)\d\d\)?\s*[;,]\s*\d/);
+  const [bVol, mVol] = cocok(pinggir, /\b(?:vol(?:ume)?|v(?=\.\s?\d))\b[.:\s]*(\d+|[IVXL]+\b)/i);
+  const nomor = bVol?.text.match(/\b(?:no|nomor|number|issue|edisi|n(?=\.))\b[.:\s]*(\d+)/i) ?? bVol?.text.match(/\bvol\D*\d+\s*\((\d+)\)/i);
   const hal = cocok(pinggir, /\b(?:hal(?:aman)?|hlm|pp?|pages?)\b[.:\s]*(\d+)\s*[-–—]\s*(\d+)/i)[1];
   const TAHUN = /\b((?:19|20)\d\d)\b/;
-  const bertanda = pinggir.filter((b) => /\bvol|\bno\b|©|copyright|issn|publi|terbit|accepted|diterima|januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember|january|february|march|may|june|july|august|october|december/i.test(b.text) || NAMA_JURNAL.test(b.text));
-  const [bTahun, mTahun] = cocok(bertanda.filter((b) => +(b.text.match(TAHUN)?.[1] ?? 9999) <= tahunIni + 1), TAHUN);
+  // Tahun hanya dari kepala atau kaki halaman dan keterangan terbit; tahun di isi artikel hampir selalu tahun lain.
+  const diAtas = tepi.filter((b) => judul[0] && asal.includes(b) && b.y < judul[0].y);
+  const terbit = pinggir.filter((b) => /©|copyright|\bpubli|\bterbit|\bditerbitkan|\baccepted|\bditerima|\bdisetujui/i.test(b.text));
+  const bervolume = dariAtas.filter((b) => /\bvol|\bv\.\s?\d|\bissn|\bno\b/i.test(b.text) || NAMA_JURNAL.test(b.text));
+  const [bTahun, mTahun] = cocok([...diAtas, ...bervolume, ...terbit].filter((b) => +(b.text.match(TAHUN)?.[1] ?? 9999) <= tahunIni + 1), TAHUN);
   return {
     data: {
       judulArtikel: sambung(judul.map((b) => b.text)),
       penulis: pecahNama(penulis.map((b) => b.text).join(', ')).join('; '),
       tahun: mTahun?.[1] ?? '',
-      jurnal: mJurnal?.[1].replace(/[\s,|:–-]+$/, '') ?? '',
+      jurnal: mJurnal?.[1].replace(/(\s\d+)?[\s,|:–-]*$/, '') ?? '',
       volume: [mVol && mVol[1] + (nomor ? `(${nomor[1]})` : ''), hal && `${hal[1]}–${hal[2]}`].filter(Boolean).join(', '),
       doi: mDoi?.[0].replace(/[.)\]]+$/, '') ?? '',
       abstrak: abstrak.teks,
