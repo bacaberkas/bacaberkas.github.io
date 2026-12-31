@@ -34,7 +34,7 @@ button.primary { background:var(--accent); border-color:var(--accent); color:var
 #update { background:var(--warnbg); }
 #summary { max-height:6em; overflow:auto; }
 #newsButton { position:relative; display:grid; place-items:center; min-width:40px; min-height:38px; }
-#theme { position:relative; display:flex; align-items:center; justify-content:center; gap:7px; min-width:40px; min-height:38px; }
+#theme { position:relative; display:grid; place-items:center; min-width:40px; min-height:38px; }
 #lang { position:relative; display:grid; grid-template-columns:1fr 1fr; align-items:center; width:84px; min-height:38px; padding:3px; border-radius:8px; background:var(--bg); }
 #lang::before { content:""; position:absolute; inset:3px 50% 3px 3px; border-radius:6px; background:var(--panel); box-shadow:0 1px 2px rgb(0 0 0 / .18); transition:transform .18s ease-out; }
 :root[lang="en"] #lang::before { transform:translateX(100%); }
@@ -43,7 +43,10 @@ button.primary { background:var(--accent); border-color:var(--accent); color:var
 @media (prefers-reduced-motion:reduce) { #lang::before { transition:none; } }
 :root[data-choice="system"] #theme [data-for]:not([data-for="system"]), :root[data-choice="light"] #theme [data-for]:not([data-for="light"]), :root[data-choice="dark"] #theme [data-for]:not([data-for="dark"]) { display:none; }
 .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-@media (max-width:760px) { #theme .name { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; } }
+/* Tulisannya tetap ada untuk pembaca layar; terlihat hanya saat kursor atau fokus keyboard di tombol. */
+#theme .name { position:absolute; top:calc(100% + 6px); left:50%; transform:translateX(-50%); z-index:5; padding:4px 9px; border-radius:6px; background:var(--text); color:var(--bg); font-size:12.5px; white-space:nowrap; opacity:0; pointer-events:none; }
+#theme:focus-visible .name { opacity:1; }
+@media (hover:hover) { #theme:hover .name { opacity:1; } }
 #newsDot { position:absolute; top:3px; right:5px; width:9px; height:9px; border-radius:50%; background:#e53935; }
 #news { width:min(560px, 92vw); max-height:85vh; border:1px solid var(--line); border-radius:12px; padding:16px; background:var(--panel); color:var(--text); }
 #news::backdrop { background:rgb(0 0 0 / .5); }

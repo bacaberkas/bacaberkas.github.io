@@ -4,7 +4,8 @@
   const NEXT = { system: 'light', light: 'dark', dark: 'system' };
   const system = matchMedia('(prefers-color-scheme: dark)');
   let choice = 'system';
-  try { choice = localStorage.getItem('tema') ?? 'system'; } catch { /* penyimpanan diblokir */ }
+  // 'tema' adalah kunci lama: pilihan sebelum v57 dilupakan sekali supaya semua kembali ikut sistem.
+  try { localStorage.removeItem('tema'); choice = localStorage.getItem('tampilan') ?? 'system'; } catch { /* penyimpanan diblokir */ }
   if (!Object.hasOwn(NEXT, choice)) choice = 'system';
   const apply = () => {
     const root = document.documentElement;
@@ -17,8 +18,8 @@
     if (!e.target.closest('#theme')) return;
     choice = NEXT[choice];
     try {
-      if (choice === 'system') localStorage.removeItem('tema');
-      else localStorage.setItem('tema', choice);
+      if (choice === 'system') localStorage.removeItem('tampilan');
+      else localStorage.setItem('tampilan', choice);
     } catch { /* berlaku sampai tab ditutup */ }
     apply();
   });

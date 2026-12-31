@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
-function load({ saved, dark }) {
-  const store = new Map(saved ? [['tema', saved]] : []);
+function load({ saved, lama, dark }) {
+  const store = new Map(saved ? [['tampilan', saved]] : []);
+  if (lama) store.set('tema', lama);
   const handlers = {};
   const root = { dataset: {} };
   const media = { matches: dark, addEventListener: (_, f) => { handlers.system = f; } };
@@ -29,10 +30,10 @@ test('tema mengikuti perangkat selama belum dipilih, tanpa menyimpan apa pun', (
 test('tombol berputar terang, gelap, lalu kembali ikut sistem', () => {
   const t = load({ dark: true });
   t.click();
-  assert.deepEqual([t.root.dataset.choice, t.root.dataset.theme, t.store.get('tema')], ['light', 'light', 'light']);
+  assert.deepEqual([t.root.dataset.choice, t.root.dataset.theme, t.store.get('tampilan')], ['light', 'light', 'light']);
   t.click();
   t.system(false);
-  assert.deepEqual([t.root.dataset.choice, t.root.dataset.theme, t.store.get('tema')], ['dark', 'dark', 'dark']);
+  assert.deepEqual([t.root.dataset.choice, t.root.dataset.theme, t.store.get('tampilan')], ['dark', 'dark', 'dark']);
   t.click();
   assert.deepEqual([t.root.dataset.choice, t.root.dataset.theme, t.store.size], ['system', 'light', 0]);
   t.system(true);
@@ -52,4 +53,9 @@ test('halaman disembunyikan hanya bila dimuat di dalam situs lain', () => {
   };
   assert.equal(tampil(false), undefined);
   assert.equal(tampil(true), 'none');
+});
+
+test('pilihan dari versi lama dilupakan: kembali ikut sistem', () => {
+  const t = load({ lama: 'light', dark: true });
+  assert.deepEqual([t.root.dataset.choice, t.root.dataset.theme, t.store.size], ['system', 'dark', 0]);
 });

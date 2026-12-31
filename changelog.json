@@ -1,4 +1,7 @@
 [
+  {"versi": 57, "tanggal": "31 Des 2026", "judul": "Tema ikut sistem",
+   "berhasil": ["Terang atau gelap kembali mengikuti perangkat Anda. Kalau pernah memilih sendiri, pilih sekali lagi lewat tombol tema", "Tombol tema cukup ikon; namanya muncul saat kursor di atasnya"],
+   "belum": []},
   {"versi": 56, "tanggal": "30 Des 2026", "judul": "Bisa membaca jurnal",
    "berhasil": ["Pilihan baru di halaman awal: Jurnal atau Tamu hotel. Untuk berkas tamu, pilih Tamu hotel dulu", "Banyak PDF jurnal menjadi satu tabel Excel: judul, penulis, tahun, nama jurnal, volume, DOI, dan abstrak, ditambah kolom metode, hasil, dan catatan untuk diisi sendiri", "Jurnal yang punya DOI diisi dari data resminya di Crossref; hanya nomor DOI yang dikirim", "Salin daftar pustaka gaya APA"],
    "belum": ["Jurnal tanpa DOI atau hasil scan lebih sering salah terbaca karena tata letaknya berbeda-beda: cocokkan dengan dokumennya"]},
